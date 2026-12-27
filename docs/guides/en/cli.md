@@ -5,7 +5,7 @@ description: Generate PDFs from HTML files or standard input.
 
 # Command line
 
-Download and extract the Windows x64 or Linux x64 binary. The Linux binary is verified on Ubuntu 24.04. Add the directory to `PATH` to use `krabpdf` from any folder. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.2)
+Download and extract the Windows x64 or Linux x64 binary. The Linux binary is verified on Ubuntu 24.04. Add the directory to `PATH` to use `krabpdf` from any folder. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.3)
 
 You can also build the CLI from a checkout with Rust 1.101 or later.
 

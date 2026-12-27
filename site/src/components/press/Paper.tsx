@@ -22,7 +22,7 @@ interface PaperProps {
   marks?: boolean;
 }
 
-function previewDocument({ html, css, font, locale }: PrintDocument) {
+export function previewDocument({ html, css, font, locale }: PrintDocument) {
   const styles = css.replace(/<\/style/gi, '\\3c /style');
   const { url, weights } = paperFonts[font];
 

@@ -5,14 +5,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PackageId>KrabPdf</PackageId>
-    <Version>0.1.0-alpha.2</Version>
+    <Version>0.1.0-alpha.3</Version>
     <Authors>KrabPdf contributors</Authors>
     <Description>Native Rust HTML-to-PDF rendering for .NET.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/barrionuevo-agustin/krabpdf</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Preserves white-space: nowrap when laying out invoice amounts and prevents rows from reaching the footer. Includes the shared PDF writer and stylesheet reuse.</PackageReleaseNotes>
+    <PackageReleaseNotes>Enables incremental layout for JavaScript DOM measurements and releases the input DOM before rendering prepared sheets within a bounded memory budget.</PackageReleaseNotes>
     <KrabPdfNativeAssets Condition="'$(KrabPdfNativeAssets)' == ''">$(MSBuildProjectDirectory)/../../artifacts/native</KrabPdfNativeAssets>
   </PropertyGroup>
   <ItemGroup>

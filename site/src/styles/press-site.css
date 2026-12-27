@@ -91,23 +91,24 @@ code, pre { font-family: var(--mono); }
 .section-heading h2 { font-size: clamp(38px, 4.65vw, 69px); line-height: .99; font-weight: 600; letter-spacing: -.05em; }
 .section-detail { margin-top: 11px; color: var(--muted); font-size: clamp(15px, 1.35vw, 18px); }
 
-.bench-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.bench-table th, .bench-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 16px clamp(6px, 2vw, 25px); }
-.bench-table thead th { border-top: 1px solid var(--line); background: var(--surface); color: #c7c5c6; font: 11px/1.4 var(--mono); }
-.bench-table th:first-child { width: 28%; }
-.bench-table tbody th { font-size: clamp(13px, 1.36vw, 18px); font-weight: 500; }
-.bench-engine { color: var(--muted); }
-.bench-key { display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; }
-.key-rust, .bar-rust { background: var(--accent); }
-.key-chrome, .bar-chrome { background: #737377; }
-.bench-value { font: 500 clamp(20px, 2.8vw, 39px)/1.2 var(--mono); letter-spacing: -.055em; white-space: nowrap; }
-.bench-value small { color: var(--muted); font-size: .48em; letter-spacing: 0; }
-.rust-value { color: var(--accent); }
-.bench-track { width: 100%; height: 3px; margin-top: 12px; background: var(--grid); }
-.bench-track span { display: block; height: 100%; transform-origin: left center; }
-.benchmark-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 23px; padding-top: 13px; color: var(--muted); font: 11px/1.5 var(--mono); }
-.benchmark-notes > span { margin-right: auto; }
-.benchmark-notes a { display: inline-flex; align-items: center; gap: 5px; color: #bdbbbe; }
+.bench-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
+.bench-controls label { display: grid; gap: 6px; flex: 1 1 150px; color: var(--muted); font: 12px/1.5 var(--mono); }
+.bench-controls select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 14px/1.4 var(--sans); color-scheme: dark; }
+.bench-overflow { overflow-x: auto; scrollbar-color: var(--muted) var(--surface); }
+.bench-table { width: 100%; min-width: 470px; border-collapse: collapse; }
+.bench-table th, .bench-table td { border-bottom: 1px solid var(--line); text-align: left; padding: 14px clamp(10px, 2vw, 25px); }
+.bench-table thead th { border-top: 1px solid var(--line); background: var(--surface); color: #c7c5c6; font: 12px/1.4 var(--mono); white-space: nowrap; }
+.bench-table thead th:first-child { width: 34%; }
+.bench-table tbody th { font-size: clamp(14px, 1.36vw, 18px); font-weight: 500; }
+.bench-table tbody th small { display: block; margin-top: 2px; color: var(--muted); font: 11px/1.5 var(--mono); }
+.bench-table td { font: 500 clamp(15px, 1.75vw, 24px)/1.2 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bench-table [data-krabpdf] td { color: var(--accent); }
+.bench-table .bench-unavailable { color: var(--muted); font: 12px/1.5 var(--mono); }
+.bench-track { height: 2px; margin-top: 7px; background: var(--grid); }
+.bench-track span { display: block; height: 100%; background: #858389; transform-origin: left center; }
+.bench-table [data-krabpdf] .bench-track span { background: var(--accent); }
+.benchmark-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 23px; padding-top: 4px; font: 12px/1.5 var(--mono); }
+.benchmark-notes a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: #bdbbbe; }
 .benchmark-notes a:hover { color: var(--accent); }
 
 .specimen-grid { display: grid; grid-template-columns: minmax(194px, 1fr) minmax(0, 2.7fr); }
@@ -198,7 +199,6 @@ code, pre { font-family: var(--mono); }
   .specimen-tabs { border-right: 1px solid var(--line); border-bottom: 0; }
   .specimen-tabs button { min-height: 45px; }
   .specimen-tabs button:last-child { border-bottom: 0; }
-  .bench-table th:first-child { width: 32%; }
   .bench-engine, .bench-key { display: none; }
 }
 
@@ -218,7 +218,6 @@ code, pre { font-family: var(--mono); }
   .specimen-toolbar { flex-wrap: wrap; padding-block: 6px; }
   .view-toggle button { padding-inline: 6px; font-size: 10px; }
   .specimen-stack { width: min(68%, 233px); }
-  .benchmark-notes > span { width: 100%; }
 }
 
 @media (max-width: 23em) {

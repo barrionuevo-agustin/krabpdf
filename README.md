@@ -1,6 +1,6 @@
 # KrabPdf
 
-An open-source HTML-to-PDF engine in Rust, without Chromium. KrabPdf is under development. The CLI, .NET bindings, and REST/gRPC server share one renderer.
+An open-source Rust engine for rendering HTML and CSS to PDF without Chromium. The CLI, .NET bindings, and REST/gRPC server share the renderer.
 
 [Documentation website](https://barrionuevo-agustin.github.io/krabpdf/) · [GitHub releases](https://github.com/barrionuevo-agustin/krabpdf/releases)
 
@@ -10,22 +10,26 @@ With Rust 1.101 or later, pass a UTF-8 HTML file to the CLI.
 cargo run --locked -- render document.html document.pdf
 ```
 
-- [NuGet and .NET](docs/guides/dotnet.md)
-- [Command-line usage](docs/guides/cli.md)
-- [REST and gRPC server](docs/guides/server.md)
-- [HTML and CSS compatibility](docs/guides/compatibility.md)
-- [Alpha.2 benchmarks on Linux](docs/guides/en/rendimiento-alpha2.md)
-- [Benchmarks and methodology](docs/guides/rendimiento.md)
-- [Linux throughput and memory under concurrent load](docs/guides/rendimiento-linux.md)
-- [Linux profiling and before-and-after optimization results](docs/guides/perfil-linux.md)
-- [Mipyme invoice benchmark and print verification](docs/guides/factura-linux.md)
+- [NuGet and .NET](docs/guides/en/dotnet.md)
+- [Command-line usage](docs/guides/en/cli.md)
+- [REST and gRPC server](docs/guides/en/server.md)
+- [HTML and CSS compatibility](docs/guides/en/compatibility.md)
 
-With four concurrent REST requests on Linux, **0.1.0-alpha.2** generated **841.82 one-page delivery notes/s** and **1.75 ten-page Mipyme invoices/s**. The invoice measured **2,484.4 ms at p95** and **189.4 MiB peak server RSS**. The report includes results at 1, 4, and 8 concurrent clients, measurements from the installed NuGet, and the comparison with the build before the footer fix. [Benchmark report](docs/guides/en/rendimiento-alpha2.md) · [Informe en español](docs/guides/rendimiento-alpha2.md) · [Trial data](benchmarks/results/alpha2)
+## Specimen Book benchmarks
 
-In the Windows x64 benchmark, KrabPdf rendered the three-page JavaScript report in **30.5 ms** from the installed NuGet and **36.3 ms** through a persistent REST server at p50. Persistent Chrome measured **47.9 ms** (159) and **106.2 ms** (135, the Mipyme baseline). [Reproduce the benchmark](benchmarks/README.md) · [Raw samples](benchmarks/results/windows-x64.json)
+The current comparison uses the six HTML documents from the Specimen Book, with the same input bytes on Debian 12 x64 and four assigned logical CPUs. These results use four simultaneous conversions with a new process per PDF.
 
-On Ubuntu x64 with 4 vCPUs and four simultaneous conversions, the optimized KrabPdf server raised throughput from **171.4 to 672.5 one-page PDFs/s**, **32.0 to 149.7 three-page reports/s**, and **50.0 to 63.5 eight-page ledgers/s**. The report used **80% less CPU time per PDF** and peak RSS moved from **57.8 to 64.5 MiB**. The paired run compared the published v0.1.0-alpha.1 binary and commit `e67f0b4` on the same runner. [CPU profiles and methodology](docs/guides/perfil-linux.md) · [Paired trial data](benchmarks/results/linux-optimization-x64.json) · [Original comparison with Chrome](docs/guides/rendimiento-linux.md)
+Each cell shows **PDF/s / p95 in ms / peak RSS in MiB**.
 
-In the four-way Linux benchmark at four simultaneous requests, KrabPdf rendered a 10-page Mipyme invoice at **1.69 PDF/s** on the control build, **2.06 PDF/s** with cached CSS, **2.67 PDF/s** with the shared PDF writer, and **2.59 PDF/s** with both changes. The shared writer reduced the file from **527,178 to 92,311 bytes** while preserving printed pixels, text, and links. [Invoice benchmark](docs/guides/factura-linux.md) · [Trial data](benchmarks/results/linux-sheet-prototypes-x64.json)
+| Specimen | KrabPdf 0.1.0-alpha.3 | Chromium 156.0.8078.159 | WeasyPrint 57.2 |
+| --- | ---: | ---: | ---: |
+| [Editorial invoice](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/factura.html) | 205.39 / 27.05 / 45.68 | 11.03 / 416.78 / 2,150.77 | 6.98 / 611.19 / 239.68 |
+| [Financial report](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/informe.html) | 174.20 / 30.46 / 58.61 | 10.77 / 452.74 / 2,172.30 | 6.60 / 703.06 / 247.14 |
+| [Shipping label](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/etiqueta.html) | 168.91 / 33.50 / 33.81 | 10.82 / 410.36 / 2,139.90 | 7.08 / 661.23 / 243.50 |
+| [Technical datasheet](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/ficha.html) | 177.25 / 28.73 / 38.94 | 10.79 / 404.18 / 2,158.20 | 6.91 / 648.62 / 266.59 |
+| [Project plan](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/proyecto.html) | 211.65 / 24.33 / 44.08 | 11.06 / 406.51 / 2,127.14 | 6.51 / 659.36 / 247.92 |
+| [Certificate](https://barrionuevo-agustin.github.io/krabpdf/specimen-source/certificado.html) | 215.87 / 22.05 / 35.20 | 11.27 / 434.37 / 2,135.28 | 6.32 / 733.21 / 249.57 |
 
-See the [implementation plan](docs/mipyme-compatibility.md) for the Mipyme acceptance criteria and [verification results](docs/mipyme-results.md) for the tested documents and environments.
+The resident-process suite also measures KrabPdf REST and Chromium CDP at one and four concurrent jobs. Across both modes, 180 trials produced 32,662 validated PDFs. The tested wkhtmltopdf 0.12.6 build returned one-page PDFs that failed the extractable-text check, so the suite records its validation results without speed or memory figures.
+
+[Interactive comparison and Specimen Book](https://barrionuevo-agustin.github.io/krabpdf/#rendimiento) · [Method](docs/guides/en/rendimiento.md) · [Trial data](benchmarks/results/specimens-linux.json) · [Reproduce the benchmark](benchmarks/README.md)

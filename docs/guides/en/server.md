@@ -5,7 +5,7 @@ description: Run KrabPdf as an HTTP and gRPC service.
 
 # REST and gRPC server
 
-The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.2)
+The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.3)
 
 You can also start the service from the repository with Rust 1.101 or later.
 

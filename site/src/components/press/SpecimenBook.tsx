@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Award, Barcode, CalendarRange, ChartNoAxesCombined, CodeXml, FileText, Printer, Ruler } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { textFor, type Locale } from '../../i18n';
 import Paper from './Paper';
 import SourceCode from './SourceCode';
@@ -23,6 +23,15 @@ export default function SpecimenBook({ locale }: { locale: Locale }) {
   const reduceMotion = useReducedMotion();
   const text = textFor(locale);
   const specimens = useMemo(() => getSpecimens(locale), [locale]);
+  useEffect(() => {
+    function activateFromLink() {
+      const target = specimens.find(specimen => location.hash === `#specimen-tab-${specimen.id}`);
+      if (target) setActive(target.id);
+    }
+    activateFromLink();
+    window.addEventListener('hashchange', activateFromLink);
+    return () => window.removeEventListener('hashchange', activateFromLink);
+  }, [specimens]);
   const tabs = specimens.map(specimen => {
     const Icon = icons[specimen.id];
     return {

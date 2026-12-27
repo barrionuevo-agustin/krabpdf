@@ -13,6 +13,8 @@ use crate::{RenderBudget, RenderError, document};
 const BOX_TOLERANCE_PX: f32 = 1.5;
 const MAX_SHEETS: usize = 64;
 const MAX_COLLECTED_PDF_BYTES: usize = 64 * 1024 * 1024;
+#[cfg(feature = "prepare-sheets")]
+const MAX_PREPARED_SHEET_BYTES: usize = 8 * 1024 * 1024;
 
 /// A stack of explicit page-sized boxes produced by document JavaScript.
 ///
@@ -78,27 +80,14 @@ impl PageSheets {
     pub fn render(self, engine: &Engine, budget: &RenderBudget) -> Result<Vec<u8>, RenderError> {
         #[cfg(feature = "single-sheet-writer")]
         {
-            let Some(mut writer) = engine.sheet_pdf_writer() else {
-                return Ok(engine.render(&self.full_html)?);
-            };
-            for keep in &self.ids {
-                budget.check()?;
-                let html = self.sheet_html(*keep)?;
-                if !writer.append(&html)? {
-                    // A box that overflows the sheet still needs the ordinary fragmenter.
-                    budget.check()?;
-                    drop(writer);
-                    return Ok(engine.render(&self.full_html)?);
-                }
+            #[cfg(feature = "prepare-sheets")]
+            if let Some(sheets) = self.prepare_html(budget)? {
+                let Self { dom, full_html, .. } = self;
+                drop(dom);
+                return render_sheets(engine, budget, &full_html, sheets.into_iter().map(Ok));
             }
-            budget.check()?;
-            let pdf = writer.finish()?;
-            if pdf.len() > MAX_COLLECTED_PDF_BYTES {
-                return Err(RenderError::Limit(
-                    "generated PDF exceeds the sheet assembly limit",
-                ));
-            }
-            Ok(pdf)
+            let sheets = self.ids.iter().map(|keep| Ok(self.sheet_html(*keep)?));
+            render_sheets(engine, budget, &self.full_html, sheets)
         }
         #[cfg(not(feature = "single-sheet-writer"))]
         self.render_individual_pdfs(engine, budget)
@@ -107,6 +96,28 @@ impl PageSheets {
     fn sheet_html(&self, keep: usize) -> Result<String, std::io::Error> {
         let hidden: Vec<_> = self.ids.iter().copied().filter(|id| *id != keep).collect();
         document::serialize_document(&self.dom, &hidden)
+    }
+
+    #[cfg(feature = "prepare-sheets")]
+    fn prepare_html(&self, budget: &RenderBudget) -> Result<Option<Vec<String>>, RenderError> {
+        // Each sheet retains the full document with its siblings hidden. The original size is
+        // a lower bound, since the renderer inserts a hiding declaration on those siblings.
+        if self.full_html.len() * self.ids.len() > MAX_PREPARED_SHEET_BYTES {
+            return Ok(None);
+        }
+
+        let mut sheets = Vec::with_capacity(self.ids.len());
+        let mut total_capacity = 0;
+        for keep in &self.ids {
+            budget.check()?;
+            let html = self.sheet_html(*keep)?;
+            total_capacity += html.capacity();
+            if total_capacity > MAX_PREPARED_SHEET_BYTES {
+                return Ok(None);
+            }
+            sheets.push(html);
+        }
+        Ok(Some(sheets))
     }
 
     #[cfg(not(feature = "single-sheet-writer"))]
@@ -138,6 +149,37 @@ impl PageSheets {
         budget.check()?;
         Ok(assembler.finish()?)
     }
+}
+
+#[cfg(feature = "single-sheet-writer")]
+fn render_sheets(
+    engine: &Engine,
+    budget: &RenderBudget,
+    full_html: &str,
+    sheets: impl IntoIterator<Item = Result<String, RenderError>>,
+) -> Result<Vec<u8>, RenderError> {
+    let Some(mut writer) = engine.sheet_pdf_writer() else {
+        return Ok(engine.render(full_html)?);
+    };
+    let mut sheets = sheets.into_iter();
+    loop {
+        budget.check()?;
+        let Some(html) = sheets.next() else { break };
+        if !writer.append(&html?)? {
+            // A box that overflows the sheet still needs the ordinary fragmenter.
+            drop(writer);
+            drop(sheets);
+            budget.check()?;
+            return Ok(engine.render(full_html)?);
+        }
+    }
+    let pdf = writer.finish()?;
+    if pdf.len() > MAX_COLLECTED_PDF_BYTES {
+        return Err(RenderError::Limit(
+            "generated PDF exceeds the sheet assembly limit",
+        ));
+    }
+    Ok(pdf)
 }
 
 fn within_pixel(first: f32, second: f32) -> bool {

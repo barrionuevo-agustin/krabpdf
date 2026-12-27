@@ -1,39 +1,98 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { textFor, type Locale } from '../../i18n';
+import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ArrowUpRight } from 'lucide-react';
+import { guidePath, textFor, type Locale } from '../../i18n';
 
-const benchmarks = [
-  { title: { es: 'Arranque en frío', en: 'Cold start' }, rust: 0.8, chrome: 640, unit: 'ms' },
-  { title: { es: 'RAM por documento', en: 'RAM per document' }, rust: 4.2, chrome: 185, unit: 'MB' },
-  { title: { es: 'Binario / contenedor', en: 'Binary / container' }, rust: 6.5, chrome: 400, unit: 'MB', approximate: true },
-] as const;
+type Mode = 'cold' | 'resident';
+type Measurement = {
+  preflight: { passes: boolean };
+  pdfs_per_second?: number;
+  p95_ms?: number;
+  peak_rss_mib?: number;
+};
 
-export default function BenchmarkTable({ locale }: { locale: Locale }) {
-  const reduceMotion = useReducedMotion();
+export type BenchmarkReport = {
+  documents: Record<string, Record<Locale, string>>;
+  engines: Record<string, string>;
+  versions: Record<string, string>;
+  results: Record<Mode, Record<string, Record<string, Record<string, Measurement>>>>;
+};
+
+export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport; locale: Locale }) {
   const text = textFor(locale);
+  const [document, setDocument] = useState('factura');
+  const [mode, setMode] = useState<Mode>('cold');
+  const [workers, setWorkers] = useState('4');
+  const table = useRef<HTMLTableElement>(null);
+  const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const rows = Object.entries(data.results[mode]).map(([engine, documents]) => ({
+    engine,
+    measurement: documents[document][workers],
+  }));
+  const maximum = Math.max(1, ...rows.map(({ measurement }) => measurement.pdfs_per_second ?? 0));
+
+  useEffect(() => {
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(table.current?.querySelectorAll('[data-bench-bar]') ?? [],
+        { scaleX: .25 }, { scaleX: 1, duration: .35, ease: 'power2.out' });
+    });
+    return () => media.revert();
+  }, [document, mode, workers]);
 
   return (
-    <table className="bench-table" aria-label={text('Comparativa ilustrativa entre KrabPdf y Puppeteer', 'Illustrative comparison of KrabPdf and Puppeteer')}>
-      <thead><tr><th scope="col">{text('Métrica', 'Metric')}</th><th scope="col"><span className="bench-key key-rust" />KrabPdf <span className="bench-engine">/ Rust</span></th><th scope="col"><span className="bench-key key-chrome" />Puppeteer <span className="bench-engine">/ Chromium</span></th></tr></thead>
-      <tbody>
-        {benchmarks.map(({ title, rust, chrome, unit, ...metric }, index) => (
-          <tr key={title.en}>
-            <th scope="row">{title[locale]}</th>
-            <td>
-              <span className="bench-value rust-value">{rust} <small>{unit}</small></span>
-              <div className="bench-track" aria-hidden="true"><motion.span className="bar-rust"
-                style={{ width: `max(3px, ${rust / chrome * 100}%)` }} initial={false}
-                whileInView={reduceMotion ? undefined : { scaleX: [.08, 1] }} viewport={{ once: true }}
-                transition={{ duration: .32, delay: index * .06, ease: 'easeOut' }} /></div>
-            </td>
-            <td>
-              <span className="bench-value">{'approximate' in metric ? '~' : ''}{chrome} <small>{unit}</small></span>
-              <div className="bench-track" aria-hidden="true"><motion.span className="bar-chrome"
-                initial={false} whileInView={reduceMotion ? undefined : { scaleX: [0, 1] }} viewport={{ once: true }}
-                transition={{ duration: .75, delay: index * .09, ease: 'easeOut' }} /></div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div>
+      <div className="bench-controls">
+        <label>{text('Espécimen', 'Specimen')}
+          <select value={document} onChange={event => setDocument(event.target.value)}>
+            {Object.entries(data.documents).map(([id, title]) => <option key={id} value={id}>{title[locale]}</option>)}
+          </select>
+        </label>
+        <label>{text('Modalidad', 'Mode')}
+          <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
+            <option value="cold">{text('Proceso nuevo por PDF', 'New process per PDF')}</option>
+            <option value="resident">{text('Proceso residente', 'Resident process')}</option>
+          </select>
+        </label>
+        <label>{text('Conversiones simultáneas', 'Concurrent conversions')}
+          <select value={workers} onChange={event => setWorkers(event.target.value)}>
+            <option value="1">1</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+      </div>
+      <div className="bench-overflow" tabIndex={0} role="region" aria-label={text('Resultados del benchmark', 'Benchmark results')}>
+        <table className="bench-table" ref={table} aria-label={data.documents[document][locale]}>
+          <thead><tr>
+            <th scope="col">{text('Motor', 'Engine')}</th>
+            <th scope="col">PDF/s</th>
+            <th scope="col">p95 <small>ms</small></th>
+            <th scope="col">{text('RAM pico', 'Peak RAM')} <small>MiB</small></th>
+          </tr></thead>
+          <tbody>
+            {rows.map(({ engine, measurement }) => (
+              <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
+                <th scope="row">{data.engines[engine]}<small>{data.versions[engine].replace(/^(Chromium |WeasyPrint version |wkhtmltopdf )/, '')}</small></th>
+                {measurement.pdfs_per_second !== undefined ? <>
+                  <td>
+                    {numbers.format(measurement.pdfs_per_second)}
+                    <div className="bench-track" aria-hidden="true"><span data-bench-bar style={{ width: `${100 * measurement.pdfs_per_second / maximum}%` }} /></div>
+                  </td>
+                  <td>{numbers.format(measurement.p95_ms!)}</td>
+                  <td>{numbers.format(measurement.peak_rss_mib!)}</td>
+                </> : <td colSpan={3} className="bench-unavailable">
+                  {measurement.preflight.passes ? text('Ensayo incompleto', 'Incomplete trial') : text('PDF fuera de los criterios', 'PDF failed validation')}
+                </td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="benchmark-notes">
+        <a href={`#specimen-tab-${document}`}>{text('Ver en el Specimen Book', 'View in the Specimen Book')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a href={guidePath(locale, 'rendimiento')}>{text('Metodología y datos', 'Method and data')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+      </div>
+    </div>
   );
 }

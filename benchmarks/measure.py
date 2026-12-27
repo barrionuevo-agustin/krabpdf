@@ -5,7 +5,6 @@ from contextlib import contextmanager
 import http.client
 import json
 import os
-from queue import Empty, Queue
 import socket
 import subprocess
 import sys
@@ -22,10 +21,12 @@ TIMEOUT_SECONDS = 45
 PROCESS_OPTIONS = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
 
 
-def memory_tree(pid):
+def memory_tree(pid, include_root=True):
     try:
         root = psutil.Process(pid)
-        processes = [root, *root.children(recursive=True)]
+        processes = root.children(recursive=True)
+        if include_root:
+            processes.append(root)
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         return 0
     rss = 0
@@ -38,15 +39,16 @@ def memory_tree(pid):
 
 
 class Sampling:
-    def __init__(self, pid):
+    def __init__(self, pid, include_root=True):
         self.pid = pid
+        self.include_root = include_root
         self.peak = 0
         self.stop = Event()
         self.thread = Thread(target=self.sample, daemon=True)
 
     def sample(self):
         while not self.stop.is_set():
-            self.peak = max(self.peak, memory_tree(self.pid))
+            self.peak = max(self.peak, memory_tree(self.pid, self.include_root))
             self.stop.wait(POLL_SECONDS)
 
     def __enter__(self):
@@ -56,25 +58,6 @@ class Sampling:
     def __exit__(self, *_):
         self.stop.set()
         self.thread.join()
-
-
-def elapsed_ms(started):
-    return (time.perf_counter() - started) * 1000
-
-
-def run_cli(command, output):
-    started = time.perf_counter()
-    with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **PROCESS_OPTIONS) as process:
-        with Sampling(process.pid) as sampling:
-            try:
-                _, error = process.communicate(timeout=TIMEOUT_SECONDS)
-                duration = elapsed_ms(started)
-            except subprocess.TimeoutExpired:
-                stop_process(process)
-                raise
-        if process.returncode:
-            raise RuntimeError(f"{command[0]} exited {process.returncode}: {error.decode(errors='replace')[-1000:]}")
-    return duration, sampling.peak, output.read_bytes()
 
 
 def stop_process(process):
@@ -142,7 +125,7 @@ class DevTools:
                 raise RuntimeError(response["error"])
             return response["result"]
 
-    def render(self, html):
+    def render(self, html, paper_mm=None, ready_selector=None):
         self.call("Page.setDocumentContent", frameId=self.frame, html=html)
         ready = self.call(
             "Runtime.evaluate", awaitPromise=True,
@@ -152,11 +135,20 @@ class DevTools:
                 }
                 await document.fonts.ready;
                 await Promise.all(Array.from(document.images, image => image.decode()));
-            })()""",
+                const selector = SELECTOR;
+                if (selector && !document.querySelector(selector)) throw new Error('Document is not ready');
+            })()""".replace("SELECTOR", json.dumps(ready_selector)),
         )
         if "exceptionDetails" in ready:
             raise RuntimeError(f"Chrome resources were not ready: {ready['exceptionDetails']['text']}")
-        return base64.b64decode(self.call("Page.printToPDF", printBackground=True, preferCSSPageSize=True)["data"])
+        paper = {}
+        if paper_mm is not None:
+            width, height = paper_mm
+            paper = dict(paperWidth=width / 25.4, paperHeight=height / 25.4,
+                         marginTop=0, marginRight=0, marginBottom=0, marginLeft=0)
+        return base64.b64decode(
+            self.call("Page.printToPDF", printBackground=True, preferCSSPageSize=True, **paper)["data"]
+        )
 
 
 @contextmanager
@@ -187,13 +179,6 @@ def chrome_tab(url):
         yield cdp.render
     finally:
         connection.close()
-
-
-@contextmanager
-def chrome_session(program, profile):
-    with chrome_browser(program, profile) as (pid, _, page):
-        with chrome_tab(page) as render:
-            yield pid, render
 
 
 def local_port():
@@ -240,46 +225,6 @@ def rest_payload(html, options=None):
     return json.dumps(request, ensure_ascii=False).encode("utf-8")
 
 
-@contextmanager
-def server_session(program):
-    with rest_server(program, 1) as (pid, port):
-        with rest_connection(port) as request:
-            yield pid, lambda html: request(rest_payload(html))
-
-
-@contextmanager
-def dotnet_session(host, project, cases):
-    def read_output():
-        for line in process.stdout:
-            if line.startswith(("READY", "PDF ")):
-                messages.put(line)
-        messages.put("")
-
-    def receive():
-        try:
-            message = messages.get(timeout=TIMEOUT_SECONDS)
-        except Empty as error:
-            raise RuntimeError(".NET worker timeout") from error
-        if not message:
-            raise RuntimeError(f".NET worker exited: {process.poll()}")
-        return message
-
-    args = [host, project, *(str(case.path) for case in cases)]
-    with worker(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as process:
-        messages = Queue()
-        reader = Thread(target=read_output, daemon=True)
-        reader.start()
-        receive()
-
-        def render(index):
-            process.stdin.write(f"{index}\n")
-            process.stdin.flush()
-            _, duration, pdf = receive().split()
-            return float(duration), base64.b64decode(pdf)
-
-        yield process.pid, render
-
-
 def cli_command(key, program, case, output, profile):
     if key == "krabpdf":
         return [program, "render", str(case.path), str(output)]
@@ -288,9 +233,7 @@ def cli_command(key, program, case, output, profile):
     if key == "weasyprint":
         return [program, "--quiet", str(case.path), str(output)]
     # wkhtmltopdf uses command-line geometry rather than CSS @page for this run.
-    margins = [case.margin_mm] * 4 if case.key != "report" else [13, 14, 15, 14]
-    edges = [item for side, margin in zip(("top", "right", "bottom", "left"), margins)
-             for item in (f"--margin-{side}", f"{margin}mm")]
+    edges = [item for side in ("top", "right", "bottom", "left") for item in (f"--margin-{side}", "0mm")]
     return [program, "--quiet", "--encoding", "utf-8", "--disable-smart-shrinking", "--javascript-delay", "0",
             "--page-width", f"{case.width_mm}mm", "--page-height", f"{case.height_mm}mm", *edges,
             str(case.path), str(output)]

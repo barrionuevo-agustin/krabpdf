@@ -260,6 +260,7 @@ impl BaseDocument {
     /// Walk the whole tree, converting styles to layout
     pub fn flush_styles_to_layout(&mut self, node_id: usize) {
         let doc_id = self.id();
+        let clear_cache = NON_INCREMENTAL || !self.incremental_layout;
 
         let display = {
             let node = self.nodes.get_mut(node_id).unwrap();
@@ -316,7 +317,7 @@ impl BaseDocument {
 
             // In non-incremental mode we unconditionally clear the Taffy cache.
             // In incremental mode this is handled as part of damage propagation.
-            if NON_INCREMENTAL {
+            if clear_cache {
                 node.cache.clear();
                 if let Some(inline_layout) = node
                     .data

@@ -1,31 +1,30 @@
 ---
-import { ArrowDownRight, ArrowUpRight, CodeXml, Cpu, FileText } from 'lucide-react';
+import { ArrowDownRight, CodeXml, Cpu, FileText } from 'lucide-react';
 import PressSite from './PressSite.astro';
-import BenchmarkTable from '../components/press/BenchmarkTable';
+import BenchmarkTable, { type BenchmarkReport } from '../components/press/BenchmarkTable';
 import IntegrationExamples from '../components/press/IntegrationExamples';
 import Playground from '../components/press/Playground';
 import SpecimenBook from '../components/press/SpecimenBook';
 import { specimenCount } from '../components/press/specimens';
-import { guidePath, type Locale } from '../i18n';
-import documentBenchmarks from '../../../benchmarks/results/alpha2/linux-rest-documentos.json';
-import invoiceBenchmarks from '../../../benchmarks/results/alpha2/linux-rest-factura.json';
+import { type Locale } from '../i18n';
+import benchmarkReport from '../../../benchmarks/results/specimens-linux.json';
 
 interface Props { locale: Locale }
 const { locale } = Astro.props;
-const throughput = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dispatchRate = throughput.format(documentBenchmarks.engines.krabpdf_rest.dispatch['4'].pdfs_per_second);
-const invoiceRate = throughput.format(invoiceBenchmarks.engines.krabpdf_rest.invoice['4'].pdfs_per_second);
+const benchmarkSummary: BenchmarkReport = JSON.parse(JSON.stringify({
+  documents: benchmarkReport.documents,
+  engines: benchmarkReport.engines,
+  versions: benchmarkReport.versions,
+  results: benchmarkReport.results,
+}, (key, value) => key === 'trials' ? undefined : value));
 const copy = {
   es: {
     title: 'KrabPdf · HTML y CSS a PDF vectorial en Rust',
     description: 'Motor abierto de HTML a PDF sin Chromium para .NET, línea de comandos, REST y gRPC.',
     kicker: 'Motor nativo de HTML a PDF', hero: 'HTML & CSS a PDF vectorial.', heroAccent: 'A velocidad de Rust.',
-    detail: 'Sin Chromium. Sin fugas de memoria. Renderizado determinista de calidad editorial en menos de 2 milisegundos.',
-    playground: 'Probar el playground', benchmarks: 'Rust frente a Chromium.',
-    benchmarksDetail: 'Arranque, memoria y distribución del motor.', figures: 'Cifras ilustrativas',
-    methodology: 'Mediciones y metodología', linux: 'Comparación anterior en Linux',
-    alpha2: 'Benchmarks de alpha.2', alpha2Link: 'Ver mediciones REST y NuGet',
-    alpha2Detail: `Con cuatro solicitudes REST simultáneas en Linux, alpha.2 generó ${dispatchRate} remitos de una página por segundo y ${invoiceRate} facturas de Mipyme de diez páginas por segundo.`,
+    detail: 'Motor nativo sin Chromium para documentos que conservan texto, gráficos vectoriales y diseño de página.',
+    playground: 'Probar el playground', benchmarks: 'Rendimiento del Specimen Book.',
+    benchmarksDetail: 'Seis documentos del catálogo, el mismo HTML y cuatro CPU lógicas en Linux.',
     specimens: 'documentos con su HTML y CSS.', integrate: 'Integra KrabPdf.',
     integrationDetail: 'Genera un PDF desde Rust, la terminal, .NET o tu servicio. Todas las integraciones usan el mismo motor nativo.',
     stages: 'Etapas del renderizado', engine: 'Motor Rust', pdf: 'PDF vectorial',
@@ -34,12 +33,9 @@ const copy = {
     title: 'KrabPdf · HTML and CSS to vector PDF in Rust',
     description: 'Open-source HTML-to-PDF engine without Chromium, available for .NET, the CLI, REST, and gRPC.',
     kicker: 'Native HTML-to-PDF engine', hero: 'HTML & CSS to vector PDF.', heroAccent: 'At Rust speed.',
-    detail: 'No Chromium. No memory leaks. Deterministic, print-quality rendering in under 2 milliseconds.',
-    playground: 'Try the playground', benchmarks: 'Rust vs. Chromium.',
-    benchmarksDetail: 'Startup time, memory use, and distribution size.', figures: 'Illustrative figures',
-    methodology: 'Measurements and methodology', linux: 'Earlier Linux comparison',
-    alpha2: 'Alpha.2 benchmarks', alpha2Link: 'See REST and NuGet results',
-    alpha2Detail: `At four concurrent REST requests on Linux, alpha.2 generated ${dispatchRate} one-page delivery notes per second and ${invoiceRate} ten-page Mipyme invoices per second.`,
+    detail: 'A native engine without Chromium for documents that retain text, vector graphics, and page layout.',
+    playground: 'Try the playground', benchmarks: 'Specimen Book benchmarks.',
+    benchmarksDetail: 'Six documents from the book, the same HTML, and four logical CPUs on Linux.',
     specimens: 'documents with HTML and CSS source.', integrate: 'Integrate KrabPdf.',
     integrationDetail: 'Generate PDFs from Rust, the command line, .NET, or your service. Every integration uses the same native engine.',
     stages: 'Rendering stages', engine: 'Rust engine', pdf: 'Vector PDF',
@@ -69,17 +65,7 @@ const copy = {
       <h2 id="benchmark-title">{copy.benchmarks}</h2>
       <p class="section-detail">{copy.benchmarksDetail}</p>
     </header>
-    <BenchmarkTable client:visible locale={locale} />
-    <div class="benchmark-notes">
-      <span>{copy.figures}</span>
-      <a href={guidePath(locale, 'rendimiento')}>{copy.methodology} <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" /></a>
-      <a href={guidePath(locale, 'rendimiento-linux')}>{copy.linux} <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" /></a>
-    </div>
-    <div class="release-benchmarks" id="carga-linux">
-      <h3>{copy.alpha2}</h3>
-      <p>{copy.alpha2Detail}</p>
-      <a href={guidePath(locale, 'rendimiento-alpha2')}>{copy.alpha2Link} <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" /></a>
-    </div>
+    <div id="carga-linux"><BenchmarkTable client:visible data={benchmarkSummary} locale={locale} /></div>
   </section>
 
   <section class="press-wrap press-section specimens" id="specimens" aria-labelledby="specimen-title">
@@ -105,10 +91,3 @@ const copy = {
     <IntegrationExamples client:load locale={locale} />
   </section>
 </PressSite>
-
-<style>
-  .release-benchmarks { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-  .release-benchmarks h3 { margin: 0; font-size: 1.25rem; }
-  .release-benchmarks p { margin: .4rem 0; max-width: 62ch; color: var(--muted); }
-  .release-benchmarks a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; color: var(--accent); }
-</style>

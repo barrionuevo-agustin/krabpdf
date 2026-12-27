@@ -157,6 +157,7 @@ pub struct BaseDocument {
     pub(crate) changed_nodes: HashSet<usize>,
     /// Set of changed nodes for updating the accessibility tree
     pub(crate) deferred_construction_nodes: Vec<ConstructionTask>,
+    pub(crate) incremental_layout: bool,
 
     // Service providers
     /// Network provider. Can be used to fetch assets.
@@ -295,6 +296,7 @@ impl BaseDocument {
             has_canvas: false,
             changed_nodes: HashSet::new(),
             deferred_construction_nodes: Vec::new(),
+            incremental_layout: false,
             controls_to_form: HashMap::new(),
             net_provider,
             navigation_provider,
@@ -855,6 +857,12 @@ impl BaseDocument {
         cb(&mut self.nodes[node_id]);
     }
 
+    /// Reuse layout data between mutations of this document.
+    #[cfg(feature = "incremental")]
+    pub fn enable_incremental_layout(&mut self) {
+        self.incremental_layout = true;
+    }
+
     /// Restyle the tree and then relayout it
     pub fn resolve(&mut self, current_time_for_animations: f64) {
         if TDocument::as_node(&&self.nodes[0])
@@ -874,7 +882,9 @@ impl BaseDocument {
 
         // Propagate damage flags (from mutation and restyles) up and down the tree
         #[cfg(feature = "incremental")]
-        self.propagate_damage_flags(root_node_id, RestyleDamage::empty());
+        if self.incremental_layout {
+            self.propagate_damage_flags(root_node_id, RestyleDamage::empty());
+        }
         #[cfg(feature = "incremental")]
         timer.record_time("damage");
 
@@ -895,7 +905,7 @@ impl BaseDocument {
 
         // Clear all damage
         #[cfg(feature = "incremental")]
-        {
+        if self.incremental_layout {
             for (_, node) in self.nodes.iter_mut() {
                 node.clear_damage_mut();
             }
@@ -1100,7 +1110,10 @@ impl BaseDocument {
             let mut damage = doc.nodes[node_id].damage().unwrap_or(ALL_DAMAGE);
             let _flags = doc.nodes[node_id].flags;
 
-            if NON_INCREMENTAL || damage.intersects(CONSTRUCT_FC | CONSTRUCT_BOX) {
+            if NON_INCREMENTAL
+                || !doc.incremental_layout
+                || damage.intersects(CONSTRUCT_FC | CONSTRUCT_BOX)
+            {
                 //} || flags.contains(NodeFlags::IS_INLINE_ROOT) {
                 let mut layout_children = Vec::new();
                 let mut anonymous_block: Option<usize> = None;

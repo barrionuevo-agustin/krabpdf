@@ -72,6 +72,8 @@ pub fn prepare<'a>(
         ));
     }
     blitz_adapter::set_viewport_size_px(&mut dom, width, height);
+    #[cfg(feature = "incremental-layout")]
+    dom.enable_incremental_layout();
 
     let document = Rc::new(RefCell::new(ScriptDocument {
         dom,

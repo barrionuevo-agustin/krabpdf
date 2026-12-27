@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Remito de mercadería</title>
+  <style>
+    @page { size: 148mm 210mm; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font: 11pt Arial, sans-serif; color: #281e18; }
+    main { padding: 14mm 13mm; }
+    header { border-top: 5pt solid #973b2e; padding-top: 8mm; }
+    h1 { margin: 4mm 0 8mm; font-size: 32pt; line-height: 1.03; }
+    p { margin: 0; }
+    .document-type { color: #973b2e; font-weight: bold; }
+    .details { display: flex; justify-content: space-between; gap: 5mm; margin-bottom: 12mm; }
+    .details p { line-height: 1.5; }
+    .label { font-size: 8pt; color: #6d594c; }
+    table { border-collapse: collapse; table-layout: fixed; width: 122mm; }
+    th:nth-child(1) { width: 24mm; }
+    th:nth-child(2) { width: 69mm; }
+    th:nth-child(3) { width: 25mm; }
+    th, td { padding: 3.5mm 1.5mm; border-bottom: 0.6pt solid #d6c6ba; text-align: left; }
+    th { color: #973b2e; font-size: 9pt; border-top: 0.8pt solid #973b2e; }
+    .quantity { text-align: right; }
+    footer { border-top: 0.8pt solid #973b2e; margin-top: 18mm; padding-top: 4mm; font-size: 9pt; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="document-type">Remito R-0008</p>
+      <h1>Entrega de<br>mercadería</h1>
+    </header>
+    <div class="details">
+      <div><p class="label">Destino</p><p>Depósito de prueba</p></div>
+      <div><p class="label">Fecha</p><p>15/01/2026</p></div>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Código</th><th scope="col">Descripción</th><th class="quantity" scope="col">Cantidad</th></tr></thead>
+      <tbody>
+        <tr><td>REF-024</td><td>Carpeta de archivo</td><td class="quantity">24</td></tr>
+        <tr><td>REF-012</td><td>Planilla de inventario</td><td class="quantity">12</td></tr>
+        <tr><td>REF-004</td><td>Caja organizadora</td><td class="quantity">4</td></tr>
+      </tbody>
+    </table>
+    <footer>Ejemplo de KrabPdf con datos sintéticos.</footer>
+  </main>
+</body>
+</html>

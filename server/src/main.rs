@@ -1,0 +1,235 @@
+use std::{env, io, net::SocketAddr, sync::Arc};
+
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, State},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use krabpdf::{
+    CancellationToken, MAX_HTML_BYTES, PageMargins, PaperSize, RenderError, RenderOptions,
+    render_cancellable,
+};
+use krabpdf_server::proto::{
+    self,
+    renderer_server::{Renderer, RendererServer},
+};
+use serde::{Deserialize, Serialize};
+use tokio::{net::TcpListener, sync::Semaphore};
+use tonic::{Request, Status, service::Routes};
+
+const MAX_REQUEST_BYTES: usize = 2 * MAX_HTML_BYTES;
+const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let address: SocketAddr = env::var("KRABPDF_LISTEN")
+        .unwrap_or_else(|_| "127.0.0.1:8080".into())
+        .parse()?;
+    let workers: usize = env::var("KRABPDF_WORKERS")
+        .unwrap_or_else(|_| "2".into())
+        .parse()?;
+    if !(1..=64).contains(&workers) {
+        return Err(io::Error::other("KRABPDF_WORKERS must be between 1 and 64").into());
+    }
+    let service = PdfService {
+        workers: Arc::new(Semaphore::new(workers)),
+    };
+    let grpc = RendererServer::new(service.clone())
+        .max_decoding_message_size(MAX_REQUEST_BYTES)
+        .max_encoding_message_size(MAX_RESPONSE_BYTES + 1024);
+    let app = Router::new()
+        .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
+        .route(
+            "/v1/render",
+            post(render_http).layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES)),
+        )
+        .with_state(service)
+        .merge(Routes::new(grpc).into_axum_router());
+    let listener = TcpListener::bind(address).await?;
+    eprintln!("KrabPdf listening on {}", listener.local_addr()?);
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown())
+        .await?;
+    Ok(())
+}
+
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut terminate) = signal(SignalKind::terminate()) {
+            tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = terminate.recv() => {} }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
+#[derive(Clone)]
+struct PdfService {
+    workers: Arc<Semaphore>,
+}
+
+impl PdfService {
+    async fn render(&self, html: String, options: RenderOptions) -> Result<Vec<u8>, ServiceError> {
+        let permit = Arc::clone(&self.workers)
+            .try_acquire_owned()
+            .map_err(|_| ServiceError::Busy)?;
+        let cancellation = CancelOnDrop(CancellationToken::default());
+        let token = cancellation.0.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            render_cancellable(&html, &options, &token)
+        })
+        .await
+        .map_err(|_| ServiceError::Internal)??;
+        if result.len() > MAX_RESPONSE_BYTES {
+            return Err(ServiceError::Render(RenderError::Limit(
+                "PDF exceeds the response size limit",
+            )));
+        }
+        Ok(result)
+    }
+}
+
+struct CancelOnDrop(CancellationToken);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HttpRequest {
+    html: String,
+    #[serde(default)]
+    options: RenderOptions,
+}
+
+async fn render_http(
+    State(service): State<PdfService>,
+    Json(request): Json<HttpRequest>,
+) -> Result<Response, ServiceError> {
+    let pdf = service.render(request.html, request.options).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        pdf,
+    )
+        .into_response())
+}
+
+#[tonic::async_trait]
+impl Renderer for PdfService {
+    async fn render(
+        &self,
+        request: Request<proto::RenderRequest>,
+    ) -> Result<tonic::Response<proto::RenderResponse>, Status> {
+        let request = request.into_inner();
+        let options = request
+            .options
+            .map_or_else(RenderOptions::default, grpc_options);
+        let pdf = self
+            .render(request.html, options)
+            .await
+            .map_err(ServiceError::into_status)?;
+        Ok(tonic::Response::new(proto::RenderResponse { pdf }))
+    }
+}
+
+fn grpc_options(options: proto::RenderOptions) -> RenderOptions {
+    let defaults = RenderOptions::default();
+    RenderOptions {
+        java_script: options.java_script.unwrap_or(defaults.java_script),
+        timeout_ms: options.timeout_ms.unwrap_or(defaults.timeout_ms),
+        ready_selector: options.ready_selector,
+        paper_size: options.paper_size.map(|size| PaperSize {
+            width_mm: size.width_mm,
+            height_mm: size.height_mm,
+        }),
+        margins: options.margins.map(|margin| PageMargins {
+            top_mm: margin.top_mm,
+            right_mm: margin.right_mm,
+            bottom_mm: margin.bottom_mm,
+            left_mm: margin.left_mm,
+        }),
+    }
+}
+
+enum ServiceError {
+    Busy,
+    Internal,
+    Render(RenderError),
+}
+
+impl From<RenderError> for ServiceError {
+    fn from(error: RenderError) -> Self {
+        Self::Render(error)
+    }
+}
+
+#[derive(Serialize)]
+struct ErrorResponse {
+    error: &'static str,
+}
+
+impl ServiceError {
+    fn details(&self) -> (StatusCode, tonic::Code, &'static str) {
+        use tonic::Code;
+        match self {
+            Self::Busy => (
+                StatusCode::TOO_MANY_REQUESTS,
+                Code::ResourceExhausted,
+                "render capacity exhausted",
+            ),
+            Self::Render(RenderError::InvalidInput(_)) => (
+                StatusCode::BAD_REQUEST,
+                Code::InvalidArgument,
+                "invalid render input or options",
+            ),
+            Self::Render(RenderError::Limit(_)) => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Code::ResourceExhausted,
+                "render limit exceeded",
+            ),
+            Self::Render(RenderError::Timeout) => (
+                StatusCode::GATEWAY_TIMEOUT,
+                Code::DeadlineExceeded,
+                "render deadline exceeded",
+            ),
+            Self::Render(RenderError::Cancelled) => (
+                StatusCode::REQUEST_TIMEOUT,
+                Code::Cancelled,
+                "render cancelled",
+            ),
+            Self::Render(RenderError::NotReady | RenderError::Script(_)) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Code::FailedPrecondition,
+                "document script did not finish successfully",
+            ),
+            Self::Render(_) | Self::Internal => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Code::Internal,
+                "rendering failed",
+            ),
+        }
+    }
+
+    fn into_status(self) -> Status {
+        let (_, code, message) = self.details();
+        Status::new(code, message)
+    }
+}
+
+impl IntoResponse for ServiceError {
+    fn into_response(self) -> Response {
+        let (status, _, error) = self.details();
+        (status, Json(ErrorResponse { error })).into_response()
+    }
+}

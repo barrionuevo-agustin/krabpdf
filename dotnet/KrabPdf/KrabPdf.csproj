@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>KrabPdf</PackageId>
+    <Version>0.1.0-alpha.1</Version>
+    <Authors>KrabPdf contributors</Authors>
+    <Description>Native Rust HTML-to-PDF rendering for .NET.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/barrionuevo-agustin/krabpdf</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <KrabPdfNativeAssets Condition="'$(KrabPdfNativeAssets)' == ''">$(MSBuildProjectDirectory)/../../artifacts/native</KrabPdfNativeAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll" Condition="Exists('$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll')" Pack="true" PackagePath="runtimes/win-x64/native/" Visible="false" />
+    <None Include="$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so" Condition="Exists('$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so')" Pack="true" PackagePath="runtimes/linux-x64/native/" Visible="false" />
+    <None Include="../../docs/guides/dotnet.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+  <Target Name="RequireNativeRenderer" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll') And !Exists('$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so')"
+           Text="Build the native renderer and stage it in the runtime subdirectory under KrabPdfNativeAssets." />
+  </Target>
+</Project>

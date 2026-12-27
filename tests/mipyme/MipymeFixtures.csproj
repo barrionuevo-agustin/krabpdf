@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <MipymeBinaryPath Condition="'$(MipymeBinaryPath)' == ''">$(MipymePrintCenter)/bin/Debug/net10.0</MipymeBinaryPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MipymePrintCenter)' != ''">
+    <Content Include="$(MipymePrintCenter)/Templates/Invoice.cshtml" Link="Templates/Invoice.cshtml" />
+    <Content Include="$(MipymePrintCenter)/Templates/_PrintStyles.cshtml" Link="Templates/_PrintStyles.cshtml" />
+    <Content Include="$(MipymePrintCenter)/Templates/CalibratedDispatchNote.cshtml" Link="Templates/CalibratedDispatchNote.cshtml" />
+    <Reference Include="Kernel" HintPath="$(MipymeBinaryPath)/Kernel.dll" />
+    <Reference Include="QRCoder" HintPath="$(MipymeBinaryPath)/QRCoder.dll" />
+    <Reference Include="Razor.Templating.Core" HintPath="$(MipymeBinaryPath)/Razor.Templating.Core.dll" />
+    <Reference Include="PuppeteerSharp" HintPath="$(MipymeBinaryPath)/PuppeteerSharp.dll" />
+  </ItemGroup>
+
+  <Target Name="CheckMipymeLocation" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(MipymePrintCenter)' == '' Or !Exists('$(MipymePrintCenter)/Templates/Invoice.cshtml')"
+           Text="Set MipymePrintCenter to the local path of Mipyme's print-center project." />
+    <Error Condition="!Exists('$(MipymeBinaryPath)/Kernel.dll')"
+           Text="Build print-center first or set MipymeBinaryPath to its build output directory." />
+  </Target>
+</Project>

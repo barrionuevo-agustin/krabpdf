@@ -1,0 +1,24 @@
+[package]
+name = "krabpdf"
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.101"
+description = "Render HTML and CSS to PDF with a native Rust engine"
+license = "MIT"
+repository = "https://github.com/barrionuevo-agustin/krabpdf"
+
+[workspace]
+members = ["native", "server"]
+resolver = "3"
+
+[dependencies]
+blitz-dom = "=0.2.4"
+blitz-html = "=0.2.0"
+data-url = "0.3"
+fulgur = { version = "=0.45.0", default-features = false }
+html5ever = "0.35"
+rquickjs = "0.11.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"

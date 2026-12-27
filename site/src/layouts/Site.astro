@@ -1,0 +1,116 @@
+---
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/geist-mono';
+
+interface Props {
+  title: string;
+  description: string;
+  landing?: boolean;
+}
+
+const { title, description, landing = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="es" data-type="software" data-radius="sharp" data-buttons="solid">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="theme-color" content="#141211" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <link rel="canonical" href={canonical} />
+    {landing && <script is:inline>if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('m-enter');</script>}
+    <title>{title}</title>
+  </head>
+  <body>
+    <header class:list={['top', 'nav', { overlay: landing }]}>
+      <a class="skip-link" href="#main">Ir al contenido</a>
+      <a class="wordmark" href={base}>Krab<span>Pdf</span></a>
+      <nav aria-label="Navegación principal">
+        <a href={`${base}docs/dotnet/`}>Documentación</a>
+        <a href="https://github.com/barrionuevo-agustin/krabpdf">GitHub</a>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer class="bottom closing"><span>KrabPdf</span><a href="https://github.com/barrionuevo-agustin/krabpdf/blob/master/LICENSE">Licencia MIT</a></footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+    color: #f6eee7;
+    background: #141211;
+    color-scheme: dark;
+    --muted: #c3b1a3;
+    --accent: #ffa276;
+    --accent-hover: #ffba97;
+    --line: #473830;
+    --surface: #211b18;
+    --mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --corner: .55rem;
+    --measure: 78rem;
+    --gutter: clamp(1rem, 3.75vw, 2.5rem);
+    --header-block: 4.5rem;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  ::selection { color: #21130b; background: var(--accent); }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; }
+  .wrap { width: min(var(--measure), calc(100% - 2 * var(--gutter))); margin-inline: auto; }
+  a { color: inherit; text-underline-offset: .22em; }
+  a:hover { color: var(--accent); }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: .25rem; }
+  p, li { line-height: 1.65; }
+
+  .skip-link {
+    position: absolute;
+    z-index: 5;
+    inset: .5rem auto auto var(--gutter);
+    background: var(--accent);
+    color: #21130b;
+    padding: .8rem 1rem;
+    border-radius: var(--corner);
+    transform: translateY(calc(-100% - 1rem));
+  }
+
+  .skip-link:focus { transform: none; }
+
+  .top, .bottom {
+    width: min(var(--measure), calc(100% - 2 * var(--gutter)));
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .top { min-height: var(--header-block); border-bottom: 1px solid var(--line); }
+  .top.overlay { position: absolute; z-index: 2; inset: 0 0 auto; }
+  .bottom { border-top: 1px solid var(--line); padding-block: .65rem; color: var(--muted); font-size: .9rem; }
+  .bottom a, .wordmark { display: inline-flex; align-items: center; min-height: 44px; }
+
+  .wordmark { font-size: 1.35rem; font-weight: 720; letter-spacing: -.035em; text-decoration: none; }
+  .wordmark span { color: var(--accent); }
+  .top nav { display: flex; align-items: center; gap: clamp(.85rem, 2vw, 1.75rem); font-size: .9rem; }
+  .top nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+  .top nav a:hover { text-decoration: underline; }
+
+  pre { max-width: 100%; padding: 1.2rem; border: 1px solid var(--line); border-radius: var(--corner); overflow: auto; line-height: 1.65; tab-size: 2; }
+  code { font-family: var(--mono); font-size: .9em; }
+  :not(pre) > code { background: var(--surface); padding: .14em .28em; border-radius: .2em; overflow-wrap: anywhere; }
+
+  @media (max-width: 28rem) {
+    :root { --header-block: 4rem; }
+    .top nav { font-size: .82rem; }
+  }
+</style>

@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package krabpdf.v1;
+
+service Renderer {
+  rpc Render(RenderRequest) returns (RenderResponse);
+}
+
+message RenderRequest {
+  string html = 1;
+  RenderOptions options = 2;
+}
+
+message RenderResponse {
+  bytes pdf = 1;
+}
+
+message RenderOptions {
+  optional bool java_script = 1;
+  optional string ready_selector = 2;
+  optional uint64 timeout_ms = 3;
+  PaperSize paper_size = 4;
+  PageMargins margins = 5;
+}
+
+message PaperSize {
+  float width_mm = 1;
+  float height_mm = 2;
+}
+
+message PageMargins {
+  float top_mm = 1;
+  float right_mm = 2;
+  float bottom_mm = 3;
+  float left_mm = 4;
+}

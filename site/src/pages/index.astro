@@ -57,7 +57,7 @@ krabpdf render - informe.pdf < informe.html`,
         <p>Pasale el HTML que ya genera tu aplicación. Integralo con .NET, llamalo desde la terminal o instalá un servidor con REST y gRPC.</p>
         <a class="compatibility" href={`${base}docs/compatibility/`}>Consultar compatibilidad HTML y CSS <span class="icon-arrow" aria-hidden="true"></span></a>
       </div>
-      <div class="workbench app-frame" data-workbench data-visual data-moment>
+      <div class="workbench app-frame" data-workbench data-visual>
         <div class="integration-tabs" data-tablist aria-label="Formas de usar KrabPdf" hidden>
           {integrations.map(item => (
             <button type="button" id={`tab-${item.id}`} aria-controls={`code-${item.id}`} data-tab>{item.title}</button>

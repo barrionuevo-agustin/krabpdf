@@ -1,39 +1,42 @@
 ---
-import results from '../../../benchmarks/results/linux-optimization-x64.json';
+import results from '../../../benchmarks/results/linux-sheet-prototypes-x64.json';
 
 const base = import.meta.env.BASE_URL;
-const number = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
-const { krabpdf_before: before, krabpdf_rest: after } = results.engines;
-const rows = results.concurrency.map(clients => {
-  const level = String(clients) as keyof typeof after.report;
-  return { clients, before: before.report[level], after: after.report[level] };
-});
+const throughput = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const memory = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const { krabpdf_before, krabpdf_stylesheet, krabpdf_writer, krabpdf_rest } = results.engines;
+const variants = [
+  { title: 'Control', measurement: krabpdf_before.invoice['4'] },
+  { title: 'CSS reutilizado', measurement: krabpdf_stylesheet.invoice['4'] },
+  { title: 'Escritor único', measurement: krabpdf_writer.invoice['4'] },
+  { title: 'Ambos cambios', measurement: krabpdf_rest.invoice['4'] },
+];
 ---
 
 <section class="linux-load" id="carga-linux" aria-labelledby="linux-load-title">
   <div class="wrap load-inner">
     <div>
       <h2 id="linux-load-title">KrabPdf bajo carga en Linux</h2>
-      <p>Perfilamos dónde gastaba CPU y repetimos la prueba en la misma máquina con la release original y el servidor optimizado.</p>
-      <a href={`${base}docs/perfil-linux/`}>Ver el perfil y la comparación completa <span class="icon-arrow" aria-hidden="true"></span></a>
+      <p>Medimos por separado dos cambios sobre una factura A de 65 ítems generada con Razor en Mipyme. El escritor compartido conserva las diez páginas y reutiliza recursos entre ellas.</p>
+      <a href={`${base}docs/factura-linux/`}>Ver los resultados y la verificación de impresión <span class="icon-arrow" aria-hidden="true"></span></a>
     </div>
     <div class="table-wrap">
       <table>
-        <caption>Informe de 3 páginas · Ubuntu x64 · {results.environment.available_logical_cores} vCPU</caption>
+        <caption>Factura de 10 páginas · 4 simultáneas · {results.environment.available_logical_cores} vCPU</caption>
         <thead>
-          <tr><th scope="col">Simultáneas</th><th scope="col">PDF/s</th><th scope="col">Pico RAM (MiB)</th></tr>
+          <tr><th scope="col">Variante</th><th scope="col">PDF/s</th><th scope="col">RAM pico (MiB)</th></tr>
         </thead>
         <tbody>
-          {rows.map(row => (
+          {variants.map(({ title, measurement }, index) => (
             <tr>
-              <th scope="row">{row.clients}</th>
-              <td><span>{number.format(row.before.pdfs_per_second)}</span> → <strong>{number.format(row.after.pdfs_per_second)}</strong></td>
-              <td><span>{number.format(row.before.root_vmhwm_mib)}</span> → <strong>{number.format(row.after.root_vmhwm_mib)}</strong></td>
+              <th scope="row">{title}</th>
+              <td class:list={{ combined: index === variants.length - 1 }}>{throughput.format(measurement.pdfs_per_second)}</td>
+              <td>{memory.format(measurement.root_vmhwm_mib)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p>Antes → después. PDF/s mediano de {results.trials_per_cell} ensayos por nivel. Pico de RSS del servidor.</p>
+      <p>Mediana de {results.trials_per_cell} ensayos por variante. RAM máxima del proceso servidor.</p>
     </div>
   </div>
 </section>
@@ -59,8 +62,7 @@ const rows = results.concurrency.map(clients => {
   th:first-child { text-align: left; }
   thead th { color: #5e4338; font-size: .85rem; }
   tbody td { font-family: var(--mono); white-space: nowrap; }
-  tbody td span { color: #5e4338; }
-  tbody td strong { color: #852e21; }
+  tbody td.combined { color: #852e21; font-weight: 720; }
   .table-wrap p { font-size: .83rem; }
   @media (max-width: 54rem) {
     .load-inner { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }

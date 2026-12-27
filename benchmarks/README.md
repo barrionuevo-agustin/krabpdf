@@ -82,3 +82,36 @@ python benchmarks/load.py \
 ```
 
 [Perfil y resultados publicados](../docs/guides/perfil-linux.md)
+
+## Factura larga y comparación de cada cambio
+
+Generá el caso sintético `invoice-long.html` junto a `invoice-long.options.json` con el proyecto de [pruebas locales de Mipyme](../tests/mipyme/README.md). Conservá las fuentes de impresión en Linux. El benchmark de referencia usó Arial para reproducir los cortes en diez páginas.
+
+Compilá el control desde `65ecf14` con `cargo +1.101.0 build --release --locked -p krabpdf -p krabpdf-server`. En el commit de los prototipos, preservá la CLI y el servidor de cada build en un directorio diferente antes de compilar el siguiente.
+
+| Variante | Argumentos adicionales de Cargo |
+| --- | --- |
+| Solo CSS base reutilizado | `--no-default-features --features krabpdf/cached-default-stylesheet` |
+| Solo escritor compartido | `--no-default-features --features krabpdf/single-sheet-writer` |
+| Ambas optimizaciones | Features por defecto |
+
+Comprobá los PDF de cada variante contra el control antes de medir.
+
+```sh
+python3 benchmarks/compare_outputs.py \
+  --before /ruta/control/krabpdf --after /ruta/ambos/krabpdf \
+  --invoice /ruta/sinteticos/invoice-long.html \
+  --work /ruta/verificacion --output /ruta/ambos-equivalencia.json
+
+python3 benchmarks/load.py \
+  --baseline-server /ruta/control/krabpdf-server --baseline-version 65ecf14 \
+  --server /ruta/ambos/krabpdf-server --krab-version "$(git rev-parse HEAD)" \
+  --variant stylesheet /ruta/css/krabpdf-server \
+  --variant writer /ruta/escritor/krabpdf-server \
+  --invoice /ruta/sinteticos/invoice-long.html --concurrency 1 4 8 \
+  --seconds 4 --trials 3 --warmups 3 --work /ruta/carga --output /ruta/resultado.json
+```
+
+[Resultados de la factura en Linux](../docs/guides/factura-linux.md)
+
+Para repetir solo la factura a un cliente con ventanas más largas, añadí `--cases invoice` y usá `--concurrency 1 --seconds 16 --trials 3`.

@@ -1,0 +1,145 @@
+{
+  "baseline_commit": "65ecf1467b3dc803c97e5e20d5988a567b06dd3f",
+  "candidate_commit": "50db86c31dc9742ce0ffc3bc1c6198798d0c90ac",
+  "dpi_when_bytes_differ": 144,
+  "variants": {
+    "stylesheet": {
+      "dispatch": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 1,
+        "pdf_bytes": {
+          "before": 42362,
+          "after": 42362
+        },
+        "before_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5",
+        "after_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5"
+      },
+      "report": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 3,
+        "pdf_bytes": {
+          "before": 63132,
+          "after": 63132
+        },
+        "before_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d",
+        "after_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d"
+      },
+      "ledger": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 8,
+        "pdf_bytes": {
+          "before": 75161,
+          "after": 75161
+        },
+        "before_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3",
+        "after_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3"
+      },
+      "invoice": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 10,
+        "pdf_bytes": {
+          "before": 527178,
+          "after": 527178
+        },
+        "before_sha256": "b96f48ffb8f4aa0ed237624b79918bc6df0a836f6460d979bfe2e735b8562684",
+        "after_sha256": "b96f48ffb8f4aa0ed237624b79918bc6df0a836f6460d979bfe2e735b8562684"
+      }
+    },
+    "writer": {
+      "dispatch": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 1,
+        "pdf_bytes": {
+          "before": 42362,
+          "after": 42362
+        },
+        "before_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5",
+        "after_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5"
+      },
+      "report": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 3,
+        "pdf_bytes": {
+          "before": 63132,
+          "after": 63132
+        },
+        "before_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d",
+        "after_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d"
+      },
+      "ledger": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 8,
+        "pdf_bytes": {
+          "before": 75161,
+          "after": 75161
+        },
+        "before_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3",
+        "after_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3"
+      },
+      "invoice": {
+        "identical_bytes": false,
+        "identical_text_links_and_pixels": true,
+        "pages": 10,
+        "pdf_bytes": {
+          "before": 527178,
+          "after": 92311
+        },
+        "before_sha256": "b96f48ffb8f4aa0ed237624b79918bc6df0a836f6460d979bfe2e735b8562684",
+        "after_sha256": "8d8aea0987743156d38d18d6142dc2788c7ad125e2166dd21a021e4c94f7ff70"
+      }
+    },
+    "both": {
+      "dispatch": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 1,
+        "pdf_bytes": {
+          "before": 42362,
+          "after": 42362
+        },
+        "before_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5",
+        "after_sha256": "3fe0c0f9ccefb66a3589ff7de05a2b3cc3d3185ad8f7f6894a8f8649e15a8ed5"
+      },
+      "report": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 3,
+        "pdf_bytes": {
+          "before": 63132,
+          "after": 63132
+        },
+        "before_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d",
+        "after_sha256": "3b34f454c0161cdf23771906160380e9f4b36ea81f1aa68808d14f5cca314d2d"
+      },
+      "ledger": {
+        "identical_bytes": true,
+        "identical_text_links_and_pixels": true,
+        "pages": 8,
+        "pdf_bytes": {
+          "before": 75161,
+          "after": 75161
+        },
+        "before_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3",
+        "after_sha256": "34d2b69442955d70975ed51626803afcfdb131aac8b33e3658c68ee378572ba3"
+      },
+      "invoice": {
+        "identical_bytes": false,
+        "identical_text_links_and_pixels": true,
+        "pages": 10,
+        "pdf_bytes": {
+          "before": 527178,
+          "after": 92311
+        },
+        "before_sha256": "b96f48ffb8f4aa0ed237624b79918bc6df0a836f6460d979bfe2e735b8562684",
+        "after_sha256": "8d8aea0987743156d38d18d6142dc2788c7ad125e2166dd21a021e4c94f7ff70"
+      }
+    }
+  }
+}

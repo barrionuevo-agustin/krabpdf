@@ -5,6 +5,8 @@ description: Perfil de CPU de KrabPdf y comparación de rendimiento, latencia y 
 
 # Perfilado y optimización en Linux
 
+Una corrida posterior midió por separado la reutilización del CSS base y la escritura de un solo PDF por factura. [Factura larga de Mipyme bajo carga](https://barrionuevo-agustin.github.io/krabpdf/docs/factura-linux/)
+
 ## Por qué se frenaba la escala
 
 Perfilamos el servidor publicado v0.1.0-alpha.1 en Ubuntu 24.04 x64 sobre un AMD EPYC 9V45 con cuatro vCPU visibles. Usamos `perf record` con el evento `cpu-clock` a 99 Hz y pilas DWARF. El perfil se tomó después de calentar las conexiones y los trabajadores. [Captura original](https://github.com/barrionuevo-agustin/krabpdf/actions/runs/52125654072) · [Herramientas perf de Linux](https://docs.kernel.org/admin-guide/perf-security.html)

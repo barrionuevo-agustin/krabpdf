@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "github_actions_run_id": null,
+  "github_actions_head_sha": null,
+  "run_utc": "2026-12-27T15:53:37.563273+00:00",
+  "environment": {
+    "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "windows_edition": null,
+    "architecture": "x86_64",
+    "cpu": "AMD RYZEN AI MAX+ 392 w/ Radeon 8060S",
+    "physical_cores": 3,
+    "logical_cores": 6,
+    "ram_gib": 15.6,
+    "distribution": "Debian GNU/Linux 12 (bookworm)",
+    "available_logical_cores": 4,
+    "cpu_quota": "max 100000"
+  },
+  "seconds_per_trial": 16.0,
+  "trials_per_cell": 3,
+  "warmups_per_client": 3,
+  "order_seed": 20261227,
+  "concurrency": [
+    1
+  ],
+  "engine_versions": {
+    "krabpdf_rest": {
+      "version": "50db86c31dc9742ce0ffc3bc1c6198798d0c90ac",
+      "executable_sha256": "1dd0550af658b627d9dc8e2a03b5879b6da5dce2c94fdafb1d2bb5dc33911a48"
+    },
+    "krabpdf_before": {
+      "version": "65ecf1467b3dc803c97e5e20d5988a567b06dd3f",
+      "executable_sha256": "bd1b3e0a7da6ab5b205f91e47b95e7c290c883288eb5eb1c9c46b9585a012cc0"
+    },
+    "krabpdf_stylesheet": {
+      "version": "50db86c31dc9742ce0ffc3bc1c6198798d0c90ac:stylesheet",
+      "executable_sha256": "e3bc3b5de95c4dd65e40f530583b5566ed07cee0e5d4a278660151ab0dd3c310"
+    },
+    "krabpdf_writer": {
+      "version": "50db86c31dc9742ce0ffc3bc1c6198798d0c90ac:writer",
+      "executable_sha256": "047b30753224d600ad0fdda509dbdce1939bb535fa87f403fe0811048231d68b"
+    }
+  },
+  "cases": {
+    "invoice": {
+      "title": "Factura A de Mipyme · 65 ítems · datos sintéticos",
+      "expected_pages": 10,
+      "source_sha256": "195596c689bab074b8f1f493cf223b85de401a4689387c4f2e2d4a9619d99110",
+      "options_sha256": "140ddf36fad8454d32c50c5cc4de6de9f5b4c8d8ff302e1b005b452701488fb1"
+    }
+  },
+  "engines": {
+    "krabpdf_rest": {
+      "invoice": {
+        "1": {
+          "pdfs_per_second": 0.8,
+          "p50_ms": 1224.18,
+          "p95_ms": 1738.6,
+          "median_pdf_bytes": 92311.0,
+          "server_cpu_cores": 1.0,
+          "server_cpu_ms_per_pdf": 1252.31,
+          "peak_tree_rss_mib": 63.88,
+          "root_vmhwm_mib": 63.57,
+          "valid_pdfs": 37,
+          "failures": 0,
+          "trials": [
+            {
+              "seconds_with_drain": 16.5258,
+              "valid_pdfs": 14,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311.0,
+              "pdfs_per_second": 0.85,
+              "p50_ms": 1091.88,
+              "p95_ms": 1694.37,
+              "idle_tree_rss_mib": 6.82,
+              "peak_tree_rss_mib": 62.02,
+              "root_vmhwm_mib": 61.71,
+              "server_cpu_seconds": 16.52,
+              "server_cpu_cores": 1.0,
+              "server_cpu_ms_per_pdf": 1180.0
+            },
+            {
+              "seconds_with_drain": 17.964,
+              "valid_pdfs": 10,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311.0,
+              "pdfs_per_second": 0.56,
+              "p50_ms": 1773.26,
+              "p95_ms": 2080.41,
+              "idle_tree_rss_mib": 6.99,
+              "peak_tree_rss_mib": 62.86,
+              "root_vmhwm_mib": 62.58,
+              "server_cpu_seconds": 17.96,
+              "server_cpu_cores": 1.0,
+              "server_cpu_ms_per_pdf": 1796.0
+            },
+            {
+              "seconds_with_drain": 16.2837,
+              "valid_pdfs": 13,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311,
+              "pdfs_per_second": 0.8,
+              "p50_ms": 1224.18,
+              "p95_ms": 1738.6,
+              "idle_tree_rss_mib": 6.82,
+              "peak_tree_rss_mib": 63.88,
+              "root_vmhwm_mib": 63.57,
+              "server_cpu_seconds": 16.28,
+              "server_cpu_cores": 1.0,
+              "server_cpu_ms_per_pdf": 1252.308
+            }
+          ]
+        }
+      }
+    },
+    "krabpdf_before": {
+      "invoice": {
+        "1": {
+          "pdfs_per_second": 0.53,
+          "p50_ms": 1904.39,
+          "p95_ms": 1969.51,
+          "median_pdf_bytes": 527178.0,
+          "server_cpu_cores": 1.0,
+          "server_cpu_ms_per_pdf": 1900.0,
+          "peak_tree_rss_mib": 63.7,
+          "root_vmhwm_mib": 63.41,
+          "valid_pdfs": 27,
+          "failures": 0,
+          "trials": [
+            {
+              "seconds_with_drain": 17.066,
+              "valid_pdfs": 9,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178,
+              "pdfs_per_second": 0.53,
+              "p50_ms": 1904.39,
+              "p95_ms": 1969.51,
+              "idle_tree_rss_mib": 7.11,
+              "peak_tree_rss_mib": 63.7,
+              "root_vmhwm_mib": 63.41,
+              "server_cpu_seconds": 17.1,
+              "server_cpu_cores": 1.002,
+              "server_cpu_ms_per_pdf": 1900.0
+            },
+            {
+              "seconds_with_drain": 17.3009,
+              "valid_pdfs": 8,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178.0,
+              "pdfs_per_second": 0.46,
+              "p50_ms": 2190.43,
+              "p95_ms": 2283.91,
+              "idle_tree_rss_mib": 6.99,
+              "peak_tree_rss_mib": 61.62,
+              "root_vmhwm_mib": 61.35,
+              "server_cpu_seconds": 17.33,
+              "server_cpu_cores": 1.002,
+              "server_cpu_ms_per_pdf": 2166.25
+            },
+            {
+              "seconds_with_drain": 17.1004,
+              "valid_pdfs": 10,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178.0,
+              "pdfs_per_second": 0.58,
+              "p50_ms": 1754.31,
+              "p95_ms": 1909.51,
+              "idle_tree_rss_mib": 7.32,
+              "peak_tree_rss_mib": 60.71,
+              "root_vmhwm_mib": 60.46,
+              "server_cpu_seconds": 17.14,
+              "server_cpu_cores": 1.002,
+              "server_cpu_ms_per_pdf": 1714.0
+            }
+          ]
+        }
+      }
+    },
+    "krabpdf_stylesheet": {
+      "invoice": {
+        "1": {
+          "pdfs_per_second": 0.72,
+          "p50_ms": 1398.03,
+          "p95_ms": 2001.17,
+          "median_pdf_bytes": 527178.0,
+          "server_cpu_cores": 1.0,
+          "server_cpu_ms_per_pdf": 1397.5,
+          "peak_tree_rss_mib": 64.43,
+          "root_vmhwm_mib": 64.16,
+          "valid_pdfs": 34,
+          "failures": 0,
+          "trials": [
+            {
+              "seconds_with_drain": 17.788,
+              "valid_pdfs": 13,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178,
+              "pdfs_per_second": 0.73,
+              "p50_ms": 1290.53,
+              "p95_ms": 2003.45,
+              "idle_tree_rss_mib": 6.83,
+              "peak_tree_rss_mib": 64.43,
+              "root_vmhwm_mib": 64.16,
+              "server_cpu_seconds": 17.84,
+              "server_cpu_cores": 1.003,
+              "server_cpu_ms_per_pdf": 1372.308
+            },
+            {
+              "seconds_with_drain": 16.7257,
+              "valid_pdfs": 12,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178.0,
+              "pdfs_per_second": 0.72,
+              "p50_ms": 1398.03,
+              "p95_ms": 1619.36,
+              "idle_tree_rss_mib": 7.0,
+              "peak_tree_rss_mib": 62.89,
+              "root_vmhwm_mib": 62.85,
+              "server_cpu_seconds": 16.77,
+              "server_cpu_cores": 1.003,
+              "server_cpu_ms_per_pdf": 1397.5
+            },
+            {
+              "seconds_with_drain": 16.1868,
+              "valid_pdfs": 9,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 527178,
+              "pdfs_per_second": 0.56,
+              "p50_ms": 1868.86,
+              "p95_ms": 2001.17,
+              "idle_tree_rss_mib": 7.03,
+              "peak_tree_rss_mib": 60.33,
+              "root_vmhwm_mib": 60.05,
+              "server_cpu_seconds": 16.21,
+              "server_cpu_cores": 1.001,
+              "server_cpu_ms_per_pdf": 1801.111
+            }
+          ]
+        }
+      }
+    },
+    "krabpdf_writer": {
+      "invoice": {
+        "1": {
+          "pdfs_per_second": 0.53,
+          "p50_ms": 1969.44,
+          "p95_ms": 2051.21,
+          "median_pdf_bytes": 92311,
+          "server_cpu_cores": 1.0,
+          "server_cpu_ms_per_pdf": 1887.78,
+          "peak_tree_rss_mib": 65.07,
+          "root_vmhwm_mib": 64.58,
+          "valid_pdfs": 32,
+          "failures": 0,
+          "trials": [
+            {
+              "seconds_with_drain": 17.5961,
+              "valid_pdfs": 9,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311,
+              "pdfs_per_second": 0.51,
+              "p50_ms": 1969.44,
+              "p95_ms": 2051.21,
+              "idle_tree_rss_mib": 7.02,
+              "peak_tree_rss_mib": 65.07,
+              "root_vmhwm_mib": 64.58,
+              "server_cpu_seconds": 17.59,
+              "server_cpu_cores": 1.0,
+              "server_cpu_ms_per_pdf": 1954.444
+            },
+            {
+              "seconds_with_drain": 16.9986,
+              "valid_pdfs": 9,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311,
+              "pdfs_per_second": 0.53,
+              "p50_ms": 2061.29,
+              "p95_ms": 2277.51,
+              "idle_tree_rss_mib": 6.99,
+              "peak_tree_rss_mib": 62.93,
+              "root_vmhwm_mib": 62.7,
+              "server_cpu_seconds": 16.99,
+              "server_cpu_cores": 0.999,
+              "server_cpu_ms_per_pdf": 1887.778
+            },
+            {
+              "seconds_with_drain": 16.7592,
+              "valid_pdfs": 14,
+              "failures": 0,
+              "failure_reasons": {},
+              "content_failures": [],
+              "unique_pdfs_checked": 1,
+              "median_pdf_bytes": 92311.0,
+              "pdfs_per_second": 0.84,
+              "p50_ms": 1185.85,
+              "p95_ms": 1434.62,
+              "idle_tree_rss_mib": 6.87,
+              "peak_tree_rss_mib": 60.66,
+              "root_vmhwm_mib": 60.26,
+              "server_cpu_seconds": 16.75,
+              "server_cpu_cores": 0.999,
+              "server_cpu_ms_per_pdf": 1196.429
+            }
+          ]
+        }
+      }
+    }
+  }
+}

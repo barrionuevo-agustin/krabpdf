@@ -1,5 +1,6 @@
 ---
 import { Code } from 'astro:components';
+import BenchmarkSummary from '../components/BenchmarkSummary.astro';
 import PrintProof from '../components/PrintProof.astro';
 import Site from '../layouts/Site.astro';
 
@@ -80,6 +81,7 @@ krabpdf render - informe.pdf < informe.html`,
       </div>
     </div>
   </section>
+  <BenchmarkSummary />
 </Site>
 
 <script>

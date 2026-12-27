@@ -3,7 +3,7 @@ name: Documentation website
 on:
   push:
     branches: [master]
-    paths: [site/**, docs/guides/**, .github/workflows/pages.yml]
+    paths: [site/**, docs/guides/**, benchmarks/results/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:

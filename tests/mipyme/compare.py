@@ -11,6 +11,8 @@ import zxingcpp
 
 
 ROWS = re.compile(r"ART-\d{3}")
+AMOUNTS = re.compile(r"\$\s*\d+(?:\.\d{3})*,\d\d")
+COPY_PAGE = re.compile(r"Pág\.\s*(\d+)\s*/\s*(\d+)")
 QR_TEXT = "https://example.com/krabpdf/test-invoice"
 CALIBRATION_MARK = "MARCA DE CALIBRACIÓN"
 CALIBRATED = ("dispatch-calibrated", "dispatch-transformed")
@@ -42,6 +44,10 @@ def decode_codes(page):
     pixmap = page.get_pixmap(dpi=150, alpha=False)
     image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
     return {barcode.text for barcode in zxingcpp.read_barcodes(image)}
+
+
+def printed_amounts(text):
+    return Counter(re.sub(r"\s+", "", amount) for amount in AMOUNTS.findall(text))
 
 
 def compare_static(name, expected, actual):
@@ -97,7 +103,12 @@ def compare(name, expected, actual):
         return errors
 
     if name in STATIC_MARKERS:
-        return errors + compare_static(name, expected, actual)
+        errors += compare_static(name, expected, actual)
+        if name.startswith(("payment-", "void-payment-")):
+            for index, (reference, printed) in enumerate(zip(expected, actual), start=1):
+                if printed_amounts(reference.get_text()) != printed_amounts(printed.get_text()):
+                    errors.append(f"displayed amounts differ on page {index}")
+        return errors
 
     expected_text = [page.get_text() for page in expected]
     actual_text = [page.get_text() for page in actual]
@@ -111,6 +122,10 @@ def compare(name, expected, actual):
         labels = ("original", "duplicado", "son pesos", "cae")
         if any((label in reference.casefold()) != (label in printed.casefold()) for label in labels):
             label_differences.append(index)
+        if printed_amounts(reference) != printed_amounts(printed):
+            errors.append(f"displayed amounts differ on page {index}")
+        if COPY_PAGE.findall(reference) != COPY_PAGE.findall(printed):
+            errors.append(f"copy page numbering differs on page {index}")
     if split_differences:
         errors.append(f"page row assignments differ on pages {split_differences}")
     if label_differences:

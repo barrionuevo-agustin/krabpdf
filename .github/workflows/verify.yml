@@ -121,5 +121,6 @@ jobs:
           $feed = Join-Path (Get-Location) 'artifacts/nuget'
           dotnet restore tests/dotnet/KrabPdf.Smoke.csproj --source $feed
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $source = Join-Path (Get-Location) 'tests/dotnet/smoke.html'
           $output = Join-Path (Get-Location) 'artifacts/smoke.pdf'
-          dotnet run --no-restore --project tests/dotnet/KrabPdf.Smoke.csproj -- tests/dotnet/smoke.html $output
+          dotnet run --no-restore --project tests/dotnet/KrabPdf.Smoke.csproj -- $source $output

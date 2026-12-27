@@ -2,6 +2,8 @@
 
 An open-source HTML-to-PDF engine in Rust, without Chromium. KrabPdf is under development. The CLI, .NET bindings, and REST/gRPC server share one renderer.
 
+[Documentation website](https://barrionuevo-agustin.github.io/krabpdf/)
+
 With Rust 1.101 or later, pass a UTF-8 HTML file to the CLI.
 
 ```shell

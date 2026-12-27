@@ -50,6 +50,7 @@ jobs:
             --output "$tools/krabpdf.tar.gz"
           printf '%s  %s\n' '3096d4e613c82efeb872659e1e1042ae88115bc0451060d03b263e5e22ec8ee5' "$tools/krabpdf.tar.gz" | sha256sum --check
           tar -xzf "$tools/krabpdf.tar.gz" -C "$tools/krabpdf"
+          chmod +x "$tools/krabpdf/krabpdf" "$tools/krabpdf/krabpdf-server"
           curl --fail --location --retry 3 \
             "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_CURRENT/linux64/chrome-headless-shell-linux64.zip" \
             --output "$tools/chrome-current.zip"

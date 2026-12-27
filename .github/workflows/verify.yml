@@ -173,6 +173,7 @@ jobs:
           package="artifacts/nuget/KrabPdf.${TAG#v}.nupkg"
           test -f "$package"
           zip -j artifacts/krabpdf-win-x64.zip artifacts/win-x64/krabpdf.exe artifacts/win-x64/krabpdf-server.exe
+          chmod +x artifacts/linux-x64/krabpdf artifacts/linux-x64/krabpdf-server
           tar -czf artifacts/krabpdf-linux-x64.tar.gz -C artifacts/linux-x64 krabpdf krabpdf-server
           gh release create "$TAG" --verify-tag --prerelease --generate-notes \
             "$package" artifacts/krabpdf-win-x64.zip artifacts/krabpdf-linux-x64.tar.gz

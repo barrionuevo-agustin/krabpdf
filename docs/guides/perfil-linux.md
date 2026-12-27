@@ -5,7 +5,7 @@ description: Perfil de CPU de KrabPdf y comparación de rendimiento, latencia y 
 
 # Perfilado y optimización en Linux
 
-Una corrida posterior midió por separado la reutilización del CSS base y la escritura de un solo PDF por factura. [Factura larga de Mipyme bajo carga](https://barrionuevo-agustin.github.io/krabpdf/docs/factura-linux/)
+Una corrida posterior midió por separado la reutilización del CSS base y la escritura de un solo PDF por factura. [Factura larga de Mipyme bajo carga](../factura-linux/)
 
 ## Por qué se frenaba la escala
 
@@ -24,7 +24,7 @@ La inicialización de Fontconfig acumuló **28,7 % de las muestras inclusivas** 
 
 El benchmark descarga la release publicada y compila el servidor optimizado con Rust 1.101. Ambas variantes corren en el mismo runner, intercaladas, para cada documento y nivel de concurrencia. Cada celda usa tres ensayos de seis segundos, con conexiones HTTP persistentes y tres conversiones de calentamiento por cliente. La tabla muestra la mediana de los ensayos para PDF válidos por segundo, latencia p95 y tiempo de CPU por PDF. Para RAM, usa el mayor pico de memoria residente del servidor (`VmHWM`) entre los tres ensayos.
 
-La prueba corrió en Ubuntu 24.04.5 x64, con cuatro vCPU AMD EPYC 9V74 y 15,6 GiB de RAM. Compara la release **v0.1.0-alpha.1** con el commit **`e67f0b4`**. Los documentos son el remito de una página, el informe con JavaScript de tres páginas y el libro de 280 filas y ocho páginas de las pruebas originales. [Ejecución pareada](https://github.com/barrionuevo-agustin/krabpdf/actions/runs/52126361393) · [Benchmark original en Linux](https://barrionuevo-agustin.github.io/krabpdf/docs/rendimiento-linux/)
+La prueba corrió en Ubuntu 24.04.5 x64, con cuatro vCPU AMD EPYC 9V74 y 15,6 GiB de RAM. Compara la release **v0.1.0-alpha.1** con el commit **`e67f0b4`**. Los documentos son el remito de una página, el informe con JavaScript de tres páginas y el libro de 280 filas y ocho páginas de las pruebas originales. [Ejecución pareada](https://github.com/barrionuevo-agustin/krabpdf/actions/runs/52126361393) · [Benchmark original en Linux](../rendimiento-linux/)
 
 <div class="table-scroll" role="region" aria-label="Rendimiento, latencia, memoria y CPU antes y después" tabindex="0">
 

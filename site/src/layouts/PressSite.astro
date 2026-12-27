@@ -1,0 +1,95 @@
+---
+import '@fontsource-variable/space-grotesk/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '../styles/press-site.css';
+import { ArrowUpRight, Crosshair, GitFork, Star } from 'lucide-react';
+import CopyButton from '../components/press/CopyButton';
+import LanguageAlternates from '../components/LanguageAlternates.astro';
+import { guidePath, homePath, otherLocale, sharedCopy, type Locale } from '../i18n';
+
+interface Props {
+  title: string;
+  description: string;
+  locale: Locale;
+}
+
+const { title, description, locale } = Astro.props;
+const copy = sharedCopy[locale];
+const english = locale === 'en';
+const base = homePath(locale);
+const alternateLocale = otherLocale(locale);
+const alternate = homePath(alternateLocale);
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const github = 'https://github.com/barrionuevo-agustin/krabpdf';
+const crate = 'https://crates.io/search?q=krabpdf';
+const rustDocs = 'https://docs.rs/releases/search?query=krabpdf';
+---
+
+<!doctype html>
+<html lang={locale} data-type="software" data-radius="sharp" data-buttons="solid">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <LanguageAlternates locale={locale} alternate={alternate} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{copy.skip}</a>
+    <header class="top">
+      <div class="press-wrap press-nav">
+        <div class="press-brand-group">
+          <a class="press-brand" href={base}><Crosshair size={19} strokeWidth={1.5} aria-hidden="true" />krab<span>pdf</span></a>
+          <span class="release-tag" title={english ? 'Demo version. The repository version is v0.1.0-alpha.2.' : 'Versión de la demostración. La versión del repositorio es v0.1.0-alpha.2.'}>v0.4.2-alpha</span>
+          <a class="registry-link" href={crate}>crates.io<ArrowUpRight size={11} strokeWidth={1.5} aria-hidden="true" /></a>
+        </div>
+        <nav class="press-nav-links" aria-label={copy.navigation}>
+          <a href="#arquitectura">{english ? 'Architecture' : 'Arquitectura'}</a>
+          <a href="#rendimiento">Benchmarks</a>
+          <a href={guidePath(locale, 'compatibility')}>{copy.docs}</a>
+          <a href="#playground">Playground</a>
+          <a class="press-language" href={alternate} hreflang={alternateLocale} lang={alternateLocale}
+            aria-label={copy.alternateLanguage} title={copy.alternateLanguage} data-language-path={alternate}>
+            {alternateLocale.toUpperCase()}
+          </a>
+        </nav>
+        <div class="press-nav-tools">
+          <CopyButton client:load value="cargo add krabpdf" label="cargo add krabpdf" variant="command" locale={locale} />
+          <a class="github-link" href={github} aria-label={english ? 'GitHub · 128 demo stars' : 'GitHub · 128 estrellas de demostración'}>
+            <GitFork size={15} strokeWidth={1.5} aria-hidden="true" /><span>GitHub</span>
+            <span class="github-stars" title={english ? 'Demo counter' : 'Contador de demostración'}><Star size={12} strokeWidth={1.5} aria-hidden="true" />128</span>
+          </a>
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer class="closing">
+      <div class="press-wrap press-footer">
+        <div class="press-footer-brand">
+          <a class="press-brand" href={base}><Crosshair size={19} strokeWidth={1.5} aria-hidden="true" />krab<span>pdf</span></a>
+          <a class="press-license" href={`${github}/blob/master/LICENSE`}>{copy.license}</a>
+        </div>
+        <nav class="press-footer-links" aria-label={copy.resources}>
+          <a href={rustDocs}>docs.rs <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" /></a>
+          <a href={crate}>crates.io <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" /></a>
+          <a href={github}>GitHub <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" /></a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<script>
+  const link = document.querySelector<HTMLAnchorElement>('[data-language-path]');
+  const alternate = link?.dataset.languagePath;
+  if (link && alternate) {
+    const sync = () => { link.href = alternate + window.location.hash; };
+    sync();
+    window.addEventListener('hashchange', sync);
+  }
+</script>

@@ -38,7 +38,7 @@ La entrada es la factura A de 65 ítems, con original y duplicado, generada con 
 
 Las cuatro variantes se ejecutaron con Rust 1.101 en el mismo contenedor Debian 12 x64 sobre WSL2, con cuatro CPU lógicas asignadas de un AMD Ryzen AI Max+ 392. El control es el commit `65ecf14`. En el commit `50db86c` se compilaron el CSS reutilizado, el escritor único y ambos juntos. Se intercalaron las variantes, documentos y niveles de 1, 4 y 8 solicitudes. Cada celda tiene tres ensayos de cuatro segundos, con tres conversiones de calentamiento por cliente y conexiones REST persistentes.
 
-El rendimiento, el p95 y el tiempo de CPU por PDF son las medianas de los ensayos. La RAM es el mayor pico de memoria residente del servidor registrado por Linux (`VmHWM`). El tamaño corresponde al PDF de salida. Los resultados son comparables dentro de esta corrida. [Método de la medición anterior](https://barrionuevo-agustin.github.io/krabpdf/docs/perfil-linux/)
+El rendimiento, el p95 y el tiempo de CPU por PDF son las medianas de los ensayos. La RAM es el mayor pico de memoria residente del servidor registrado por Linux (`VmHWM`). El tamaño corresponde al PDF de salida. Los resultados son comparables dentro de esta corrida. [Método de la medición anterior](../perfil-linux/)
 
 ## Resultados
 

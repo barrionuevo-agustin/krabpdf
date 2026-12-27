@@ -1,20 +1,26 @@
 ---
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/geist-mono';
+import LanguageAlternates from '../components/LanguageAlternates.astro';
+import { guidePath, homePath, otherLocale, sharedCopy, type Locale } from '../i18n';
 
 interface Props {
   title: string;
   description: string;
   landing?: boolean;
+  locale: Locale;
+  alternate: string;
 }
 
-const { title, description, landing = false } = Astro.props;
-const base = import.meta.env.BASE_URL;
+const { title, description, locale, alternate, landing = false } = Astro.props;
+const copy = sharedCopy[locale];
+const base = homePath(locale);
+const alternateLocale = otherLocale(locale);
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
-<html lang="es" data-type="software" data-radius="sharp" data-buttons="solid">
+<html lang={locale} data-type="software" data-radius="sharp" data-buttons="solid">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,23 +32,24 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
-    <link rel="canonical" href={canonical} />
+    <LanguageAlternates locale={locale} alternate={alternate} />
     {landing && <script is:inline>if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('m-enter');</script>}
     <title>{title}</title>
   </head>
   <body>
     <header class:list={['top', 'nav', { overlay: landing }]}>
       <div class="wrap nav-inner">
-        <a class="skip-link" href="#main">Ir al contenido</a>
+        <a class="skip-link" href="#main">{copy.skip}</a>
         <a class="wordmark" href={base}><i class="brand-mark" aria-hidden="true"></i>Krab<span>Pdf</span></a>
-        <nav aria-label="Navegación principal">
-          <a href={`${base}docs/dotnet/`}>Documentación</a>
+        <nav aria-label={copy.navigation}>
+          <a href={guidePath(locale, 'dotnet')}>{copy.docs}</a>
           <a href="https://github.com/barrionuevo-agustin/krabpdf">GitHub</a>
+          <a href={alternate} hreflang={alternateLocale} lang={alternateLocale} aria-label={copy.alternateLanguage} title={copy.alternateLanguage}>{alternateLocale.toUpperCase()}</a>
         </nav>
       </div>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
-    <footer class="bottom closing"><div class="wrap footer-inner"><span>KrabPdf</span><a href="https://github.com/barrionuevo-agustin/krabpdf/blob/master/LICENSE">Licencia MIT</a></div></footer>
+    <footer class="bottom closing"><div class="wrap footer-inner"><span>KrabPdf</span><a href="https://github.com/barrionuevo-agustin/krabpdf/blob/master/LICENSE">{copy.license}</a></div></footer>
   </body>
 </html>
 
@@ -128,6 +135,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 
   @media (max-width: 28rem) {
     :root { --header-block: 4rem; }
-    .top nav { font-size: .82rem; }
+    .nav-inner { gap: .5rem; }
+    .top nav { gap: 0 .55rem; flex-wrap: wrap; justify-content: flex-end; font-size: .82rem; }
   }
 </style>

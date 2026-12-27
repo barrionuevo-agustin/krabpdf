@@ -5,9 +5,9 @@ description: Comparación de HTML a PDF en Ubuntu con procesos nuevos, motores r
 
 # Rendimiento en Linux y carga concurrente
 
-Repetimos en Ubuntu los tres documentos de la prueba de Windows. Con cuatro conversiones simultáneas, KrabPdf por REST produjo **130,0 remitos por segundo con 43,1 MiB**, **24,0 informes con 57,6 MiB** y **36,7 libros de ocho páginas con 166,1 MiB**. La carga completó 20.261 PDF válidos entre KrabPdf y Chrome en 72 ensayos, con cero errores. [Resultados en Windows](https://barrionuevo-agustin.github.io/krabpdf/docs/rendimiento/)
+Repetimos en Ubuntu los tres documentos de la prueba de Windows. Con cuatro conversiones simultáneas, KrabPdf por REST produjo **130,0 remitos por segundo con 43,1 MiB**, **24,0 informes con 57,6 MiB** y **36,7 libros de ocho páginas con 166,1 MiB**. La carga completó 20.261 PDF válidos entre KrabPdf y Chrome en 72 ensayos, con cero errores. [Resultados en Windows](../rendimiento/)
 
-Esta fue la corrida comparativa de la release v0.1.0-alpha.1. La prueba pareada posterior mide cuánto cambió el rendimiento tras perfilar y optimizar el servidor. [Optimización en Linux](https://barrionuevo-agustin.github.io/krabpdf/docs/perfil-linux/)
+Esta fue la corrida comparativa de la release v0.1.0-alpha.1. La prueba pareada posterior mide cuánto cambió el rendimiento tras perfilar y optimizar el servidor. [Optimización en Linux](../perfil-linux/)
 
 ## Condiciones
 

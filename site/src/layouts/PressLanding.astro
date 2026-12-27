@@ -1,0 +1,93 @@
+---
+import { ArrowDownRight, ArrowUpRight, CodeXml, Cpu, FileText } from 'lucide-react';
+import PressSite from './PressSite.astro';
+import BenchmarkTable from '../components/press/BenchmarkTable';
+import IntegrationExamples from '../components/press/IntegrationExamples';
+import Playground from '../components/press/Playground';
+import SpecimenBook from '../components/press/SpecimenBook';
+import { specimenCount } from '../components/press/specimens';
+import { guidePath, type Locale } from '../i18n';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const copy = {
+  es: {
+    title: 'KrabPdf · HTML y CSS a PDF vectorial en Rust',
+    description: 'Motor abierto de HTML a PDF sin Chromium para .NET, línea de comandos, REST y gRPC.',
+    kicker: 'Motor nativo de HTML a PDF', hero: 'HTML & CSS a PDF vectorial.', heroAccent: 'A velocidad de Rust.',
+    detail: 'Sin Chromium. Sin fugas de memoria. Renderizado determinista de calidad editorial en menos de 2 milisegundos.',
+    playground: 'Probar el playground', benchmarks: 'Rust frente a Chromium.',
+    benchmarksDetail: 'Arranque, memoria y distribución del motor.', figures: 'Cifras ilustrativas',
+    methodology: 'Mediciones y metodología', linux: 'Pruebas bajo carga en Linux',
+    specimens: 'documentos con su HTML y CSS.', integrate: 'Integra KrabPdf.',
+    integrationDetail: 'Genera un PDF desde Rust, la terminal, .NET o tu servicio. Todas las integraciones usan el mismo motor nativo.',
+    stages: 'Etapas del renderizado', engine: 'Motor Rust', pdf: 'PDF vectorial',
+  },
+  en: {
+    title: 'KrabPdf · HTML and CSS to vector PDF in Rust',
+    description: 'Open-source HTML-to-PDF engine without Chromium, available for .NET, the CLI, REST, and gRPC.',
+    kicker: 'Native HTML-to-PDF engine', hero: 'HTML & CSS to vector PDF.', heroAccent: 'At Rust speed.',
+    detail: 'No Chromium. No memory leaks. Deterministic, print-quality rendering in under 2 milliseconds.',
+    playground: 'Try the playground', benchmarks: 'Rust vs. Chromium.',
+    benchmarksDetail: 'Startup time, memory use, and distribution size.', figures: 'Illustrative figures',
+    methodology: 'Measurements and methodology', linux: 'Linux load tests',
+    specimens: 'documents with HTML and CSS source.', integrate: 'Integrate KrabPdf.',
+    integrationDetail: 'Generate PDFs from Rust, the command line, .NET, or your service. Every integration uses the same native engine.',
+    stages: 'Rendering stages', engine: 'Rust engine', pdf: 'Vector PDF',
+  },
+}[locale];
+---
+
+<PressSite title={copy.title} description={copy.description} locale={locale}>
+  <section class="press-wrap intro" aria-labelledby="intro-title">
+    <div class="hero-copy">
+      <p class="hero-kicker"><span aria-hidden="true"></span>{copy.kicker}</p>
+      <h1 id="intro-title">{copy.hero}<br /><span>{copy.heroAccent}</span></h1>
+      <div class="hero-base">
+        <p>{copy.detail}</p>
+        <a class="hero-link" href="#playground">{copy.playground} <ArrowDownRight size={17} strokeWidth={1.5} aria-hidden="true" /></a>
+      </div>
+    </div>
+    <div class="playground-anchor" id="playground">
+      <span class="register register-top-left" aria-hidden="true"></span>
+      <span class="register register-top-right" aria-hidden="true"></span>
+      <Playground client:load locale={locale} />
+    </div>
+  </section>
+
+  <section class="press-wrap press-section benchmarks" id="rendimiento" aria-labelledby="benchmark-title">
+    <header class="section-heading">
+      <h2 id="benchmark-title">{copy.benchmarks}</h2>
+      <p class="section-detail">{copy.benchmarksDetail}</p>
+    </header>
+    <BenchmarkTable client:visible locale={locale} />
+    <div class="benchmark-notes" id="carga-linux">
+      <span>{copy.figures}</span>
+      <a href={guidePath(locale, 'rendimiento')}>{copy.methodology} <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" /></a>
+      <a href={guidePath(locale, 'rendimiento-linux')}>{copy.linux} <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" /></a>
+    </div>
+  </section>
+
+  <section class="press-wrap press-section specimens" id="specimens" aria-labelledby="specimen-title">
+    <header class="section-heading">
+      <h2 id="specimen-title">Specimen Book.</h2>
+      <p class="section-detail">{specimenCount} {copy.specimens}</p>
+    </header>
+    <SpecimenBook client:load locale={locale} />
+  </section>
+
+  <section class="press-wrap press-section architecture" id="arquitectura" aria-labelledby="architecture-title">
+    <div class="architecture-copy">
+      <header class="section-heading">
+        <h2 id="architecture-title">{copy.integrate}</h2>
+        <p class="section-detail">{copy.integrationDetail}</p>
+      </header>
+      <ol class="pipeline" aria-label={copy.stages}>
+        <li><CodeXml size={16} strokeWidth={1.5} aria-hidden="true" />HTML + CSS</li>
+        <li><Cpu size={16} strokeWidth={1.5} aria-hidden="true" />{copy.engine}</li>
+        <li><FileText size={16} strokeWidth={1.5} aria-hidden="true" />{copy.pdf}</li>
+      </ol>
+    </div>
+    <IntegrationExamples client:load locale={locale} />
+  </section>
+</PressSite>

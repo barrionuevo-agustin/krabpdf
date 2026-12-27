@@ -1,0 +1,14 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import GuidePage from '../../../layouts/GuidePage.astro';
+
+export async function getStaticPaths() {
+  const guides = await getCollection('guides');
+  return guides.map(guide => ({ params: { id: guide.id }, props: { guide } }));
+}
+
+interface Props { guide: CollectionEntry<'guides'> }
+const { guide } = Astro.props;
+---
+
+<GuidePage guide={guide} locale="es" />

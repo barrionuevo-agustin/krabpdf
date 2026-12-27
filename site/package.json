@@ -6,12 +6,27 @@
     "dev": "astro dev",
     "build": "astro build",
     "check-links": "node scripts/check-links.mjs",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@astrojs/react": "^5.0.7",
     "@fontsource-variable/geist-mono": "^6.0.1",
+    "@fontsource-variable/ibm-plex-sans": "^6.0.1",
     "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "astro": "^6.0.0",
-    "gsap": "3.14"
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
   }
 }

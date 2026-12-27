@@ -5,7 +5,7 @@ description: Mediciones reproducibles de tiempo, memoria y fidelidad de KrabPdf 
 
 # Rendimiento y comparativas
 
-Medimos el tiempo de conversión y la memoria residente con tres documentos sintéticos. La corrida en Windows del 27 de diciembre de 2026 incluyó 855 conversiones medidas. KrabPdf obtuvo la menor latencia mediana entre los procesos nuevos que completaron cada caso. Con el motor cargado, el informe de tres páginas tardó 30,5 ms desde .NET y 36,3 ms por REST. [Resultados en Linux y bajo carga concurrente](https://barrionuevo-agustin.github.io/krabpdf/docs/rendimiento-linux/)
+Medimos el tiempo de conversión y la memoria residente con tres documentos sintéticos. La corrida en Windows del 27 de diciembre de 2026 incluyó 855 conversiones medidas. KrabPdf obtuvo la menor latencia mediana entre los procesos nuevos que completaron cada caso. Con el motor cargado, el informe de tres páginas tardó 30,5 ms desde .NET y 36,3 ms por REST. [Resultados en Linux y bajo carga concurrente](../rendimiento-linux/)
 
 ## Condiciones
 

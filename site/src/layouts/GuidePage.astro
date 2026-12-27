@@ -1,0 +1,56 @@
+---
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import Site from './Site.astro';
+import { guidePath, otherLocale, sharedCopy, type Locale } from '../i18n';
+
+interface Props { guide: CollectionEntry<'guides'> | CollectionEntry<'guidesEn'>; locale: Locale }
+const { guide, locale } = Astro.props;
+const { Content } = await render(guide);
+const guides = await getCollection(guide.collection);
+const orderedIds = ['dotnet', 'cli', 'server', 'compatibility', 'rendimiento', 'rendimiento-linux', 'perfil-linux', 'factura-linux'];
+guides.sort((a, b) => orderedIds.indexOf(a.id) - orderedIds.indexOf(b.id));
+---
+
+<Site title={`${guide.data.title} · KrabPdf`} description={guide.data.description} locale={locale} alternate={guidePath(otherLocale(locale), guide.id)}>
+  <div class="wrap docs">
+    <nav aria-label={sharedCopy[locale].guides}>
+      {guides.map(item => (
+        <a href={guidePath(locale, item.id)} aria-current={item.id === guide.id ? 'page' : undefined}>
+          {item.data.title}
+        </a>
+      ))}
+    </nav>
+    <article><Content /></article>
+  </div>
+</Site>
+
+<style>
+  .docs{display:grid;grid-template-columns:12rem minmax(0,42rem);gap:clamp(1rem,5vw,4rem);padding-block:2.8rem 4.5rem}
+  .docs nav{display:flex;flex-direction:column;align-self:start;gap:.3rem;border-left:1px solid var(--line);color:var(--muted)}
+  .docs nav a{display:flex;align-items:center;min-height:44px;padding:.45rem .8rem;text-decoration:none}
+  .docs nav a:hover{text-decoration:underline}
+  .docs nav a[aria-current=page]{box-shadow:inset 1px 0 var(--accent);color:var(--accent)}
+  article{min-width:0}
+  article :global(h1){font-size:clamp(2rem,6vw,4rem);line-height:1.05;letter-spacing:-.035em;margin:0 0 1.5rem}
+  article :global(h2){margin-top:2.25rem}
+  article :global(p),article :global(li){color:var(--muted)}
+  article :global(a){color:var(--accent)}
+  article :global(.table-scroll){max-width:100%;overflow-x:auto;margin-block:1.2rem}
+  article :global(table){border-collapse:collapse;font-size:.88rem;line-height:1.4}
+  article :global(th),article :global(td){text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line)}
+  article :global(th){background:var(--surface);vertical-align:bottom}
+  article :global(td){font-variant-numeric:tabular-nums;vertical-align:top}
+  article :global(.invoice-print-comparison){
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:clamp(.85rem,2.4vw,1.35rem);
+    margin-block:1.55rem;
+  }
+  article :global(.invoice-print-comparison figure){min-width:0;margin:0}
+  article :global(.invoice-print-comparison figcaption){font-weight:650;margin-bottom:.6rem;font-variant-numeric:tabular-nums}
+  article :global(.invoice-print-comparison img){display:block;width:100%;height:auto;outline:1px solid var(--line);outline-offset:-1px}
+  article :global(.invoice-print-comparison a){display:inline-flex;align-items:center;min-height:44px}
+  @media(max-width:34rem){article :global(.invoice-print-comparison){grid-template-columns:1fr}}
+  @media(max-width:42rem){.docs{grid-template-columns:minmax(0,1fr);padding-block:1.5rem 3rem}.docs nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-bottom:1px solid var(--line);padding-bottom:1rem}.docs nav a[aria-current=page]{box-shadow:inset 0 -1px var(--accent)}}
+</style>

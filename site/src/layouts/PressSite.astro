@@ -2,7 +2,8 @@
 import '@fontsource-variable/space-grotesk/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/press-site.css';
-import { ArrowUpRight, Crosshair, GitFork, Star } from 'lucide-react';
+import { ArrowUpRight, GitFork, Star } from 'lucide-react';
+import BrandMetadata from '../components/BrandMetadata.astro';
 import CopyButton from '../components/press/CopyButton';
 import LanguageAlternates from '../components/LanguageAlternates.astro';
 import { guidePath, homePath, otherLocale, sharedCopy, type Locale } from '../i18n';
@@ -17,6 +18,7 @@ const { title, description, locale } = Astro.props;
 const copy = sharedCopy[locale];
 const english = locale === 'en';
 const base = homePath(locale);
+const logoSrc = `${import.meta.env.BASE_URL}brand/krabpdf-dark.svg?v=una-hoja`;
 const alternateLocale = otherLocale(locale);
 const alternate = homePath(alternateLocale);
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -32,6 +34,7 @@ const rustDocs = 'https://docs.rs/releases/search?query=krabpdf';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0a0a0b" />
+    <BrandMetadata />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -44,7 +47,7 @@ const rustDocs = 'https://docs.rs/releases/search?query=krabpdf';
     <header class="top">
       <div class="press-wrap press-nav">
         <div class="press-brand-group">
-          <a class="press-brand" href={base}><Crosshair size={19} strokeWidth={1.5} aria-hidden="true" />krab<span>pdf</span></a>
+          <a class="press-brand" href={base}><img src={logoSrc} alt="KrabPdf" width="104" height="26" /></a>
           <a class="release-tag" href={`${github}/releases/tag/v0.1.0-alpha.3`}>v0.1.0-alpha.3</a>
           <a class="registry-link" href={crate}>crates.io<ArrowUpRight size={11} strokeWidth={1.5} aria-hidden="true" /></a>
         </div>
@@ -71,7 +74,7 @@ const rustDocs = 'https://docs.rs/releases/search?query=krabpdf';
     <footer class="closing">
       <div class="press-wrap press-footer">
         <div class="press-footer-brand">
-          <a class="press-brand" href={base}><Crosshair size={19} strokeWidth={1.5} aria-hidden="true" />krab<span>pdf</span></a>
+          <a class="press-brand" href={base}><img src={logoSrc} alt="KrabPdf" width="104" height="26" /></a>
           <a class="press-license" href={`${github}/blob/master/LICENSE`}>{copy.license}</a>
         </div>
         <nav class="press-footer-links" aria-label={copy.resources}>

@@ -1,4 +1,4 @@
-# KrabPdf
+# <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/brand/krabpdf-symbol-dark.svg"><img src="site/public/brand/krabpdf-symbol.svg" width="42" height="42" alt=""></picture> KrabPdf
 
 An open-source Rust engine for rendering HTML and CSS to PDF without Chromium. The CLI, .NET bindings, and REST/gRPC server share the renderer.
 

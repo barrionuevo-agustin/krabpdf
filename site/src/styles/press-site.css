@@ -42,9 +42,7 @@ code, pre { font-family: var(--mono); }
 .press-nav { min-height: 65px; padding: 0 19px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .press-brand-group, .press-brand, .press-nav-tools, .press-nav-links, .github-link, .github-stars, .registry-link { display: flex; align-items: center; }
 .press-brand-group { gap: 11px; }
-.press-brand { color: var(--text); white-space: nowrap; font: 700 18px/1 var(--mono); letter-spacing: -.075em; }
-.press-brand svg { color: var(--accent); margin-right: 7px; }
-.press-brand span { color: var(--muted); }
+.press-brand img { display: block; }
 .release-tag { border: 1px solid #50291e; padding: 3px 6px; color: #fa7b5c; font: 10px/1.4 var(--mono); white-space: nowrap; }
 .registry-link { gap: 3px; color: var(--muted); font: 10px var(--mono); white-space: nowrap; }
 .press-nav-links { gap: clamp(13px, 1.65vw, 28px); color: #b6b5b7; font-size: 13px; font-weight: 500; }
@@ -205,7 +203,7 @@ code, pre { font-family: var(--mono); }
 @media (max-width: 31em) {
   .press-nav { padding-inline: 9px; }
   .press-brand-group { gap: 7px; }
-  .press-brand { font-size: 16px; }
+  .press-brand img { width: 96px; height: 24px; }
   .release-tag { font-size: 9px; }
   .press-nav-tools { gap: 4px; }
   .copy-command { min-width: 32px; padding: 0 6px; }

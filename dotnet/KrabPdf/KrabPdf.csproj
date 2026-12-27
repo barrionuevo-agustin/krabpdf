@@ -9,6 +9,7 @@
     <Authors>KrabPdf contributors</Authors>
     <Description>Native Rust HTML-to-PDF rendering for .NET.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageIcon>krabpdf.png</PackageIcon>
     <RepositoryUrl>https://github.com/barrionuevo-agustin/krabpdf</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -16,6 +17,7 @@
     <KrabPdfNativeAssets Condition="'$(KrabPdfNativeAssets)' == ''">$(MSBuildProjectDirectory)/../../artifacts/native</KrabPdfNativeAssets>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="krabpdf.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll" Condition="Exists('$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll')" Pack="true" PackagePath="runtimes/win-x64/native/" Visible="false" />
     <None Include="$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so" Condition="Exists('$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so')" Pack="true" PackagePath="runtimes/linux-x64/native/" Visible="false" />
     <None Include="../../docs/guides/dotnet.md" Pack="true" PackagePath="README.md" Visible="false" />

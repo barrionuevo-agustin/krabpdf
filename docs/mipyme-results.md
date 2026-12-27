@@ -1,16 +1,17 @@
 # Verificación de compatibilidad con Mipyme
 
-La referencia se generó con Chrome Headless Shell 135.0.7049.42 y las opciones de print-center. Las entradas son HTML generado por Razor desde las plantillas originales con datos sintéticos. KrabPdf se ejecutó en Windows x64 con las fuentes del sistema.
+Las entradas son HTML generado por Razor desde las plantillas originales con datos sintéticos. Los PDF de referencia reproducen las opciones de print-center con Chrome Headless Shell 135.0.7049.42. KrabPdf se ejecutó en Windows x64 con las fuentes del sistema. [Cómo repetir los casos](../tests/mipyme/README.md)
 
-| Caso | Referencia | KrabPdf | Resultado |
-| --- | ---: | ---: | --- |
-| Remito calibrado de 190 × 150 mm | 1 página | 1 página | Aprobó la comparación de tamaño y posición del texto de control. |
-| Remito con traslación de 2 × 3 mm y escala de 0,96 | 1 página | 1 página | Aprobó la misma comparación con la transformación aplicada. |
-| Factura B de un ítem | 2 páginas | 2 páginas | Conserva los ítems, totales y QR decodificables. Falta la etiqueta «Duplicado» en la segunda página. |
-| Factura A de 65 ítems | 10 páginas | 12 páginas | Conserva los ítems de ambas copias. Difieren los cortes y las etiquetas. El QR se decodificó en siete de las doce páginas. |
+| Casos | Páginas por caso | Comprobaciones aprobadas |
+| --- | --- | --- |
+| Factura B de un ítem y factura A de 65 ítems | 2 y 10 | Ítems y orden de las filas por página, ubicación por página de las etiquetas de original, duplicado, totales y CAE. El QR se decodificó en todas las páginas. |
+| Remito calibrado y calibrado con traslación de 2 × 3 mm y escala de 0,96 | 1 en ambos | Papel de 190 × 150 mm y origen del texto de control dentro de 0,5 mm de la referencia. |
+| Remito normal, presupuesto, orden de compra, recibo y recibo anulado | 1 por caso | Cantidad y tamaño de páginas, presencia de los campos de control en la página prevista. |
+| Orden de pago ordinaria y orden de 25 aplicaciones | 1 y 2 | Distribución por página de comprobantes, retenciones, pagos, firmas y recibo de conformidad en el caso largo. |
+| Documento clínico, clínico con logo PNG, clínico con logo WebP y lote clínico | 1, 1, 1 y 2 | Salto por documento en el lote, referencia, paciente y numeración en el pie inferior. Imágenes visibles con un tamaño dentro de 0,5 pt de la referencia y una posición dentro de 3 pt. |
 
-La diferencia de factura larga aparece antes de escribir el PDF. Blitz representa una fila de tabla mediante las cajas de sus celdas, que KrabPdf utiliza para implementar `offsetHeight`. Los textos largos ocupan tres líneas en el layout de KrabPdf y dos en la referencia en el caso observado. A eso se suma una diferencia de fragmentación que afecta a las etiquetas con posición absoluta.
+Las cuatro interfaces produjeron el mismo SHA-256 con la factura A de 65 ítems en Windows x64. La prueba usó el NuGet instalado desde un origen local, la CLI y el servidor con REST y gRPC. En .NET, la prueba también comprobó que un error de script llega al llamador y que una cancelación interrumpe un script en ejecución.
 
-En Windows x64, la CLI, un proyecto .NET con el NuGet instalado desde un origen local, REST y gRPC produjeron exactamente los mismos bytes al renderizar la factura B. El NuGet también devolvió al llamador el error de un script y canceló un script en ejecución. La web estática se compiló localmente con las cuatro guías.
+La comparación verifica las señales de la tabla y tolera diferencias de composición. El logo de control queda alrededor de 2,65 pt más arriba que en la referencia. La reproducción de operaciones usa datos sintéticos. El resultado depende de las fuentes disponibles. La integración con un almacenamiento S3 de Mipyme requiere una prueba en su entorno.
 
-La suite [de pruebas de Mipyme](../tests/mipyme/README.md) permite repetir los casos y falla si cambia la paginación, los ítems por página, las etiquetas, los QR o las coordenadas del caso calibrado. Quedan por validar el resto de las plantillas, el NuGet en Linux x64, la integración con print-center y la publicación de la web.
+La verificación pública del paquete instala el mismo NuGet en Linux x64 y Windows x64 y comprueba el PDF de las cuatro interfaces con una entrada distribuible. La web de Astro publica estas guías y usa GSAP para las transiciones respetando la preferencia del usuario sobre movimiento. [Pruebas públicas](https://github.com/barrionuevo-agustin/krabpdf/actions/workflows/verify.yml) · [Web de KrabPdf](https://barrionuevo-agustin.github.io/krabpdf/)

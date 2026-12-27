@@ -1,23 +1,35 @@
-use std::{borrow::Cow, cell::RefCell, rc::Rc};
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+};
 
 use blitz_dom::{BaseDocument, LocalName, QualName, local_name, ns};
 use blitz_html::{DocumentHtmlParser, HtmlDocument};
 use fulgur::{blitz_adapter, config::Config, gcpm::page_settings::resolve_page_settings};
 use rquickjs::{CatchResultExt, Context, Ctx, Exception, Function, IntoJs, Runtime, Value};
 
-use crate::{MAX_HTML_BYTES, RenderBudget, RenderError, RenderOptions, document};
+use crate::sheets::PageSheets;
+use crate::tables::AutoTable;
+use crate::{DEFAULT_PAGE_CSS, MAX_HTML_BYTES, RenderBudget, RenderError, RenderOptions, document};
 
 const MAX_SCRIPT_MEMORY: usize = 32 * 1024 * 1024;
 const MAX_SCRIPT_STACK: usize = 512 * 1024;
 const MAX_DOM_CALLS: usize = 100_000;
 const MAX_DOM_WRITE_BYTES: usize = 8 * 1024 * 1024;
 
+pub enum Prepared<'a> {
+    Html(Cow<'a, str>),
+    Sheets(Box<PageSheets>),
+}
+
 pub fn prepare<'a>(
     html: &'a str,
     options: &RenderOptions,
     config: &Config,
     budget: &RenderBudget,
-) -> Result<(Cow<'a, str>, fulgur::AssetBundle), RenderError> {
+) -> Result<(Prepared<'a>, fulgur::AssetBundle), RenderError> {
     let (mut dom, _, _) = blitz_adapter::parse_html_with_local_resources(
         html,
         config.content_width(),
@@ -34,10 +46,17 @@ pub fn prepare<'a>(
     };
     if scripts.is_empty() {
         require_selector(&dom, options.ready_selector.as_deref())?;
-        return Ok((Cow::Borrowed(html), document::embedded_images(&dom)?));
+        let (assets, changed) = document::embedded_images(&mut dom)?;
+        let html = if changed {
+            Cow::Owned(document::to_html(&dom)?)
+        } else {
+            Cow::Borrowed(html)
+        };
+        return Ok((Prepared::Html(html), assets));
     }
 
-    let settings = blitz_adapter::extract_gcpm_from_inline_styles(&dom);
+    let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
+    settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(&dom));
     let (size, margin, landscape) =
         resolve_page_settings(&settings.page_settings, 1, 1, config, false);
     let size = if landscape { size.landscape() } else { size };
@@ -63,15 +82,55 @@ pub fn prepare<'a>(
         calls: 0,
         write_bytes: 0,
         dirty: true,
+        measured_tables: BTreeSet::new(),
+        tables: BTreeMap::new(),
     }));
     execute(&document, scripts, budget)?;
-    let document = document.borrow();
+    let mut document = Rc::try_unwrap(document)
+        .ok()
+        .expect("script runtime releases the document")
+        .into_inner();
     require_selector(&document.dom, options.ready_selector.as_deref())?;
+    document.resolve_layout()?;
+    let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
+    settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(
+        &document.dom,
+    ));
+    // Independent sheets cannot re-evaluate document-wide CSS page counters or anchor targets.
+    let sheets = if options.footer.is_none()
+        && settings.margin_boxes.is_empty()
+        && settings.running_mappings.is_empty()
+        && settings.counter_mappings.is_empty()
+        && !settings.has_target_references()
+        && settings
+            .page_settings
+            .iter()
+            .all(|rule| rule.page_selector.is_none())
+    {
+        PageSheets::find(&document.dom, width, height)
+    } else {
+        None
+    };
+    let tables: Vec<_> = document
+        .measured_tables
+        .iter()
+        .filter_map(|id| AutoTable::from_layout(&document.dom, *id))
+        .collect();
+    for table in tables {
+        table.preserve_column_widths(&mut document.dom);
+    }
+    let (assets, _) = document::embedded_images(&mut document.dom)?;
     let html = document::to_html(&document.dom)?;
     if html.len() > MAX_HTML_BYTES + MAX_DOM_WRITE_BYTES {
         return Err(RenderError::Limit("generated HTML is too large"));
     }
-    Ok((Cow::Owned(html), document::embedded_images(&document.dom)?))
+    if let Some(ids) = sheets {
+        return Ok((
+            Prepared::Sheets(Box::new(PageSheets::new(document.dom, ids, html))),
+            assets,
+        ));
+    }
+    Ok((Prepared::Html(Cow::Owned(html)), assets))
 }
 
 fn require_selector(dom: &BaseDocument, selector: Option<&str>) -> Result<(), RenderError> {
@@ -186,9 +245,23 @@ struct ScriptDocument {
     calls: usize,
     write_bytes: usize,
     dirty: bool,
+    measured_tables: BTreeSet<usize>,
+    tables: BTreeMap<usize, Option<AutoTable>>,
 }
 
 impl ScriptDocument {
+    fn resolve_layout(&mut self) -> Result<(), RenderError> {
+        if self.dirty {
+            self.budget.check()?;
+            document::inspect_subtree(&self.dom, self.dom.root_node().id)?;
+            blitz_adapter::resolve(&mut self.dom);
+            blitz_adapter::relayout_position_fixed(&mut self.dom, self.width, self.height);
+            self.dirty = false;
+            self.tables.clear();
+        }
+        Ok(())
+    }
+
     fn call<'js>(
         &mut self,
         ctx: &Ctx<'js>,
@@ -241,12 +314,22 @@ impl ScriptDocument {
                 if !node.flags.is_in_document() {
                     return 0.into_js(ctx);
                 }
-                if self.dirty {
-                    document::inspect_subtree(&self.dom, self.dom.root_node().id)
-                        .map_err(|error| Exception::throw_range(ctx, &error.to_string()))?;
-                    blitz_adapter::resolve(&mut self.dom);
-                    blitz_adapter::relayout_position_fixed(&mut self.dom, self.width, self.height);
-                    self.dirty = false;
+                self.resolve_layout()
+                    .map_err(|error| Exception::throw_range(ctx, &error.to_string()))?;
+                if operation == "height"
+                    && let Some(table_id) = AutoTable::containing_table(&self.dom, id)
+                {
+                    let table = self
+                        .tables
+                        .entry(table_id)
+                        .or_insert_with(|| AutoTable::from_layout(&self.dom, table_id));
+                    if let Some(height) = table
+                        .as_ref()
+                        .and_then(|table| table.offset_height(&self.dom, id))
+                    {
+                        self.measured_tables.insert(table_id);
+                        return height.round().into_js(ctx);
+                    }
                 }
                 let node = self.dom.get_node(id).expect("layout preserves element IDs");
                 let size = node.final_layout.size;
@@ -450,6 +533,9 @@ mod tests {
         };
         let (output, _) =
             prepare(html, &options, Engine::builder().build().config(), &budget).unwrap();
+        let Prepared::Html(output) = output else {
+            panic!("expected flow layout");
+        };
         assert!(output.contains("<td>&lt;b&gt;literal&lt;/b&gt; &amp; café</td>"));
     }
 

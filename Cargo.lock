@@ -1403,6 +1403,7 @@ checksum = "db35664ce6b9810857a38a906215e75a9c879f0696556a39f59c62829710251a"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "image-webp",
  "num-traits",
  "png",
 ]
@@ -1496,9 +1497,12 @@ dependencies = [
  "data-url",
  "fulgur",
  "html5ever",
+ "image",
+ "lopdf",
  "rquickjs",
  "serde",
  "serde_json",
+ "stylo",
  "tempfile",
  "thiserror",
 ]

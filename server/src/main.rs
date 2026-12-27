@@ -159,6 +159,10 @@ fn grpc_options(options: proto::RenderOptions) -> RenderOptions {
             bottom_mm: margin.bottom_mm,
             left_mm: margin.left_mm,
         }),
+        footer: options.footer.map(|footer| krabpdf::PageFooter {
+            text: footer.text,
+            page_number_format: footer.page_number_format,
+        }),
     }
 }
 

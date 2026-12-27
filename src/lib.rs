@@ -1,7 +1,10 @@
 //! HTML-to-PDF rendering shared by the KrabPdf frontends.
 
 mod document;
+mod footer;
 mod scripting;
+mod sheets;
+mod tables;
 
 use std::sync::{
     Arc,
@@ -12,8 +15,11 @@ use std::time::{Duration, Instant};
 use fulgur::{Engine, Margin, PageSize};
 use serde::{Deserialize, Serialize};
 
+pub use footer::PageFooter;
+
 pub const MAX_HTML_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TIMEOUT_MS: u64 = 120_000;
+const DEFAULT_PAGE_CSS: &str = "@page { margin: 0; }";
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +45,7 @@ pub struct RenderOptions {
     pub timeout_ms: u64,
     pub paper_size: Option<PaperSize>,
     pub margins: Option<PageMargins>,
+    pub footer: Option<PageFooter>,
 }
 
 impl Default for RenderOptions {
@@ -49,6 +56,7 @@ impl Default for RenderOptions {
             timeout_ms: 30_000,
             paper_size: None,
             margins: None,
+            footer: None,
         }
     }
 }
@@ -71,6 +79,8 @@ pub enum RenderError {
     Pdf(#[from] fulgur::Error),
     #[error("unable to serialize the document: {0}")]
     Html(#[from] std::io::Error),
+    #[error("unable to assemble PDF pages: {0}")]
+    PdfAssembly(#[from] lopdf::Error),
 }
 
 /// Render HTML with inline CSS and embedded resources. Network and file loading are disabled.
@@ -120,6 +130,11 @@ pub fn render_cancellable(
         cancellation: cancellation.clone(),
     };
     budget.check()?;
+    let footer_css = options
+        .footer
+        .as_ref()
+        .map(PageFooter::stylesheet)
+        .transpose()?;
     let page_size = if let Some(size) = options.paper_size {
         if [size.width_mm, size.height_mm]
             .iter()
@@ -174,9 +189,17 @@ pub fn render_cancellable(
         builder
     };
     let engine = builder().build();
-    let (prepared, assets) = scripting::prepare(html, options, engine.config(), &budget)?;
+    let (prepared, mut assets) = scripting::prepare(html, options, engine.config(), &budget)?;
+    assets.add_css(DEFAULT_PAGE_CSS);
+    if let Some(css) = footer_css {
+        assets.add_css(css);
+    }
     budget.check()?;
-    let pdf = builder().assets(assets).build().render(prepared.as_ref())?;
+    let engine = builder().assets(assets).build();
+    let pdf = match prepared {
+        scripting::Prepared::Html(html) => engine.render(&html)?,
+        scripting::Prepared::Sheets(sheets) => sheets.render(&engine, &budget)?,
+    };
     budget.check()?;
     Ok(pdf)
 }

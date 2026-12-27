@@ -8,9 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(MipymePrintCenter)' != ''">
-    <Content Include="$(MipymePrintCenter)/Templates/Invoice.cshtml" Link="Templates/Invoice.cshtml" />
-    <Content Include="$(MipymePrintCenter)/Templates/_PrintStyles.cshtml" Link="Templates/_PrintStyles.cshtml" />
-    <Content Include="$(MipymePrintCenter)/Templates/CalibratedDispatchNote.cshtml" Link="Templates/CalibratedDispatchNote.cshtml" />
+    <Content Include="$(MipymePrintCenter)/Templates/*.cshtml" Link="Templates/%(Filename)%(Extension)" />
+    <Compile Include="$(MipymePrintCenter)/Templates/Quote.cshtml.cs" Link="Templates/Quote.cshtml.cs" />
     <Reference Include="Kernel" HintPath="$(MipymeBinaryPath)/Kernel.dll" />
     <Reference Include="QRCoder" HintPath="$(MipymeBinaryPath)/QRCoder.dll" />
     <Reference Include="Razor.Templating.Core" HintPath="$(MipymeBinaryPath)/Razor.Templating.Core.dll" />

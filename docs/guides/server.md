@@ -5,7 +5,9 @@ description: Ejecutar KrabPdf como un servicio HTTP y gRPC.
 
 # Servidor REST y gRPC
 
-Con Rust 1.101 o posterior, ejecutá el servidor desde el repositorio.
+El archivo de la publicación incluye `krabpdf-server` para Linux x64 y `krabpdf-server.exe` para Windows x64. Extraelo y ejecutalo en el servidor. [Publicaciones de KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases)
+
+También podés arrancar el servicio desde el repositorio con Rust 1.101 o posterior.
 
 ```shell
 cargo run --locked -p krabpdf-server

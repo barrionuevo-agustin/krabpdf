@@ -1,6 +1,8 @@
 global using Kernel.Contracts.DTO.Print;
 
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using PuppeteerSharp;
 using PuppeteerSharp.Media;
 using Razor.Templating.Core;
@@ -26,6 +28,8 @@ await WriteFixture("invoice-long", "Invoice", CreateInvoice("A", 65));
 await WriteFixture("invoice-consumer", "Invoice", CreateInvoice("B", 1));
 await WriteFixture("dispatch-calibrated", "CalibratedDispatchNote", CreateDispatch(0m, 0m, 1m));
 await WriteFixture("dispatch-transformed", "CalibratedDispatchNote", CreateDispatch(2m, 3m, 0.96m));
+foreach (var (name, template, model) in AdditionalFixtures.Create())
+    await WriteFixture(name, template, model);
 return 0;
 
 async Task WriteFixture(string filename, string template, PrintDetails model)
@@ -33,10 +37,35 @@ async Task WriteFixture(string filename, string template, PrintDetails model)
     var html = await razor.RenderAsync($"/Templates/{template}.cshtml", model);
     await File.WriteAllTextAsync(Path.Combine(output.FullName, filename + ".html"), html);
 
+    var clinicalFooter = model switch
+    {
+        HealthClinicalDocumentPrintDetails document => $"Ref. {document.Reference} · {document.PatientName}",
+        HealthClinicalDocumentBundlePrintDetails bundle => $"Ref. {bundle.Reference} · {bundle.PatientName}",
+        _ => null
+    };
+    object renderOptions = model switch
+    {
+        InvoicePrintDetails => new { readySelector = "#ready-for-print" },
+        CalibratedDispatchNotePrintDetails dispatchOptions => new
+        {
+            paperSize = new { widthMm = dispatchOptions.Page.WidthMm, heightMm = dispatchOptions.Page.HeightMm },
+            margins = new { topMm = 0, rightMm = 0, bottomMm = 0, leftMm = 0 }
+        },
+        _ when clinicalFooter is not null => new
+        {
+            javaScript = false,
+            footer = new { text = clinicalFooter, pageNumberFormat = "Página {page} de {pages}" }
+        },
+        _ => new { }
+    };
+    await File.WriteAllTextAsync(Path.Combine(output.FullName, filename + ".options.json"), JsonSerializer.Serialize(renderOptions));
+
     if (browser is null)
         return;
 
     await using var page = await browser.NewPageAsync();
+    if (clinicalFooter is not null)
+        await page.SetJavaScriptEnabledAsync(false);
     await page.SetContentAsync(html, new NavigationOptions { WaitUntil = [WaitUntilNavigation.DOMContentLoaded] });
     if (model is InvoicePrintDetails)
     {
@@ -49,11 +78,13 @@ async Task WriteFixture(string filename, string template, PrintDetails model)
                 pages: [...document.querySelectorAll('#table-container > div')].map(page => ({
                     id: page.id, height: page.offsetHeight,
                     table: page.querySelector('table').offsetHeight,
+                    columns: [...page.querySelectorAll('thead th')].map(cell => cell.getBoundingClientRect().width),
                     rows: [...page.querySelectorAll('tbody tr')].map(row => row.offsetHeight)
                 }))
             }, null, 2)
             """);
         await File.WriteAllTextAsync(Path.Combine(output.FullName, filename + ".chromium-layout.json"), geometry);
+        await File.WriteAllTextAsync(Path.Combine(output.FullName, filename + ".chromium-dom.html"), await page.GetContentAsync());
     }
 
     var options = model is CalibratedDispatchNotePrintDetails dispatch
@@ -65,7 +96,20 @@ async Task WriteFixture(string filename, string template, PrintDetails model)
             OmitBackground = true,
             MarginOptions = new() { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" }
         }
-        : new PdfOptions { Format = PaperFormat.A4, PrintBackground = true };
+        : new PdfOptions
+        {
+            Format = PaperFormat.A4,
+            PreferCSSPageSize = clinicalFooter is not null,
+            PrintBackground = true,
+            DisplayHeaderFooter = clinicalFooter is not null,
+            HeaderTemplate = clinicalFooter is null ? null : "<span></span>",
+            FooterTemplate = clinicalFooter is null ? null : $$"""
+                <div style="width:100%;padding:0 17mm;display:flex;justify-content:space-between;gap:5mm;font:8px Arial,sans-serif;color:#56616b;">
+                    <span style="max-width:80%;overflow-wrap:anywhere;">{{HtmlEncoder.Default.Encode(clinicalFooter)}}</span>
+                    <span style="white-space:nowrap;">Página <span class="pageNumber"></span> de <span class="totalPages"></span></span>
+                </div>
+                """
+        };
 
     await page.PdfAsync(Path.Combine(output.FullName, filename + ".chromium.pdf"), options);
 }

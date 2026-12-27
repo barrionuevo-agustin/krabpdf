@@ -13,7 +13,23 @@ import zxingcpp
 ROWS = re.compile(r"ART-\d{3}")
 QR_TEXT = "https://example.com/krabpdf/test-invoice"
 CALIBRATION_MARK = "MARCA DE CALIBRACIÓN"
-CASES = ("dispatch-calibrated", "dispatch-transformed", "invoice-consumer", "invoice-long")
+CALIBRATED = ("dispatch-calibrated", "dispatch-transformed")
+INVOICES = ("invoice-consumer", "invoice-long")
+STATIC_MARKERS = {
+    "quote": ("PRESUPUESTO-0001", "ART-001", "Notas del presupuesto"),
+    "purchase-order": ("COMPRA-0001", "ART-001", "Notas de compra"),
+    "dispatch-normal": ("15/1/2026", "DESTINO DE PRUEBA", "ART-001", "Observación del remito"),
+    "payment-receipt": ("RECIBO-0001", "COMP-001", "RET-001", "PAGO-001"),
+    "void-payment-receipt": ("RECIBO-0001", "COMP-001", "RECIBO ANULADO", "MOTIVO DE ANULACIÓN SINTÉTICO"),
+    "payment-order": ("PAGO-0001", "COMP-001", "COMP-008", "RET-001", "CHEQUE-001", "Firma Autorizada"),
+    "payment-order-long": ("PAGO-0001", "RET-001", "CHEQUE-001", "Confeccionó", "a mi entera satisfacción",
+                           "Firma Autorizada", *(f"COMP-{index:03d}" for index in range(1, 26))),
+    "clinical": ("CLINICA-001", "INDICACIÓN SINTÉTICA A", "Firma y sello del profesional"),
+    "clinical-logo": ("CLINICA-001", "INDICACIÓN SINTÉTICA A", "Firma y sello del profesional"),
+    "clinical-logo-webp": ("CLINICA-001", "INDICACIÓN SINTÉTICA A", "Firma y sello del profesional"),
+    "clinical-bundle": ("CLINICA-001", "CLINICA-002", "INDICACIÓN SINTÉTICA A", "INDICACIÓN SINTÉTICA B"),
+}
+CASES = CALIBRATED + INVOICES + tuple(STATIC_MARKERS)
 
 
 def matching_origins(page, label):
@@ -28,6 +44,39 @@ def decode_codes(page):
     return {barcode.text for barcode in zxingcpp.read_barcodes(image)}
 
 
+def compare_static(name, expected, actual):
+    errors = []
+    page_text = [[" ".join(page.get_text().split()).casefold() for page in document]
+                 for document in (expected, actual)]
+    for marker in STATIC_MARKERS[name]:
+        reference, result = [[index for index, text in enumerate(pages, start=1) if marker.casefold() in text]
+                             for pages in page_text]
+        if not reference:
+            errors.append(f"reference lacks expected marker {marker!r}")
+        elif reference != result:
+            errors.append(f"{marker!r} belongs on pages {reference}, found on {result}")
+
+    if name.startswith("clinical"):
+        reference = "LOTE-001" if name == "clinical-bundle" else "CLINICA-001"
+        for index, page in enumerate(actual, start=1):
+            footer = pymupdf.Rect(0, page.rect.height - 51, page.rect.width, page.rect.height)
+            text = " ".join(page.get_text(clip=footer).split())
+            if f"Ref. {reference} · Paciente de prueba" not in text or f"Página {index} de {len(expected)}" not in text:
+                errors.append(f"incorrect reference or page counter in footer on page {index}")
+    if name.startswith("clinical-logo") and len(expected) == len(actual) == 1:
+        logos = [[image["bbox"] for image in pdf[0].get_image_info() if (image["width"], image["height"]) == (32, 12)]
+                 for pdf in (expected, actual)]
+        if any(len(boxes) != 1 for boxes in logos):
+            errors.append("expected one visible 32×12 logo in each PDF")
+        else:
+            reference, printed = [pymupdf.Rect(boxes[0]) for boxes in logos]
+            if max(abs(reference.width - printed.width), abs(reference.height - printed.height)) > 0.5:
+                errors.append("logo size deviates from reference by more than 0.5 pt")
+            if max(abs(reference.x0 - printed.x0), abs(reference.y0 - printed.y0)) > 3:
+                errors.append("logo position deviates from reference by more than 3 pt")
+    return errors
+
+
 def compare(name, expected, actual):
     errors = []
     if len(actual) != len(expected):
@@ -36,7 +85,7 @@ def compare(name, expected, actual):
                abs(page.rect.height - expected[0].rect.height)) > 1.0 for page in actual):
         errors.append("page dimensions differ by more than 1 pt")
 
-    if name.startswith("dispatch"):
+    if name in CALIBRATED:
         if actual and expected:
             positions = [matching_origins(pdf[0], CALIBRATION_MARK) for pdf in (expected, actual)]
             if any(len(points) != 1 for points in positions):
@@ -46,6 +95,9 @@ def compare(name, expected, actual):
                 if max(delta) > 1.42:
                     errors.append(f"calibration mark deviates by more than 0.5 mm ({delta} pt)")
         return errors
+
+    if name in STATIC_MARKERS:
+        return errors + compare_static(name, expected, actual)
 
     expected_text = [page.get_text() for page in expected]
     actual_text = [page.get_text() for page in actual]

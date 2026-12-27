@@ -5,7 +5,7 @@ description: Renderizar HTML desde .NET con el motor nativo de KrabPdf.
 
 # NuGet y .NET
 
-El paquete `KrabPdf` requiere .NET 8 o posterior y un binario nativo para el entorno de ejecución de la aplicación. Esta guía describe el paquete preliminar `0.1.0-alpha.1`, que se puede instalar desde un origen NuGet local una vez empaquetado.
+El paquete `KrabPdf` requiere .NET 8 o posterior y contiene el motor nativo para Windows x64 y Linux x64 (glibc). Descargá `KrabPdf.0.1.0-alpha.1.nupkg` de la publicación en GitHub y guardalo en una carpeta para usarla como origen NuGet. [Publicaciones de KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases)
 
 ```shell
 dotnet add package KrabPdf --version 0.1.0-alpha.1 --source /ruta/al/origen-local
@@ -31,3 +31,5 @@ byte[] pdf = await KrabPdf.RenderAsync(
 ```
 
 Un error de renderizado produce `KrabPdfException`. La cancelación interrumpe el JavaScript y se verifica entre fases del renderizado. Para documentos estáticos que deban omitir JavaScript, usá `new RenderOptions { JavaScript = false }`.
+
+Si necesitás devolver un `Stream` a otro componente, usá `new MemoryStream(pdf, writable: false)`. El stream queda listo para leer desde el inicio.

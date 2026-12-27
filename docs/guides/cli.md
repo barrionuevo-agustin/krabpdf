@@ -5,7 +5,9 @@ description: Generar PDF a partir de archivos HTML o de la entrada estándar.
 
 # Línea de comandos
 
-Desde un checkout de KrabPdf con Rust 1.101 o posterior, compilá la CLI con el archivo de dependencias del repositorio.
+Descargá y descomprimí el binario de Windows x64 o Linux x64. Agregá el directorio a `PATH` para usar `krabpdf` desde cualquier carpeta. [Publicaciones de KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases)
+
+También podés compilar la CLI desde un checkout con Rust 1.101 o posterior.
 
 ```shell
 cargo install --locked --path .

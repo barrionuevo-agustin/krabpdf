@@ -21,6 +21,12 @@ message RenderOptions {
   optional uint64 timeout_ms = 3;
   PaperSize paper_size = 4;
   PageMargins margins = 5;
+  PageFooter footer = 6;
+}
+
+message PageFooter {
+  string text = 1;
+  optional string page_number_format = 2;
 }
 
 message PaperSize {

@@ -3,6 +3,7 @@ name: Verify renderer and NuGet
 on:
   push:
     branches: [master]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -36,7 +37,9 @@ jobs:
           New-Item -ItemType Directory -Force artifacts/smoke | Out-Null
           $html = 'tests/dotnet/smoke.html'
           $cli = "./target/release/krabpdf$env:BINARY_SUFFIX"
-          & $cli render $html artifacts/smoke/cli.pdf
+          $selector = '#ready-for-print'
+          @{ readySelector = $selector } | ConvertTo-Json -Compress | Set-Content -LiteralPath artifacts/smoke/options.json
+          & $cli render $html artifacts/smoke/cli.pdf artifacts/smoke/options.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:KRABPDF_LISTEN = '127.0.0.1:8080'
           $startOptions = @{ FilePath = "./target/release/krabpdf-server$env:BINARY_SUFFIX"; PassThru = $true }
@@ -51,10 +54,10 @@ jobs:
               Start-Sleep -Milliseconds 200
             }
             if (!$ready) { throw 'KrabPdf did not become ready' }
-            @{ html = (Get-Content -LiteralPath $html -Raw) } | ConvertTo-Json -Compress | Set-Content -LiteralPath artifacts/smoke/request.json
+            @{ html = (Get-Content -LiteralPath $html -Raw); options = @{ readySelector = $selector } } | ConvertTo-Json -Compress | Set-Content -LiteralPath artifacts/smoke/request.json
             curl -fsS --noproxy '*' --header 'Content-Type: application/json' --data-binary '@artifacts/smoke/request.json' "$url/v1/render" --output artifacts/smoke/rest.pdf
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            & "./target/release/examples/render_grpc$env:BINARY_SUFFIX" $url $html artifacts/smoke/grpc.pdf
+            & "./target/release/examples/render_grpc$env:BINARY_SUFFIX" $url $html artifacts/smoke/grpc.pdf $selector
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $hashes = @(Get-FileHash artifacts/smoke/*.pdf | Select-Object -ExpandProperty Hash -Unique)
             if ($hashes.Count -ne 1) { throw 'CLI, REST and gRPC produced different files' }
@@ -74,6 +77,11 @@ jobs:
         with:
           name: ${{ matrix.rid }}
           path: artifacts/runtime
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-pdf-${{ matrix.rid }}
+          path: artifacts/smoke/cli.pdf
           if-no-files-found: error
 
   package:
@@ -105,7 +113,11 @@ jobs:
     needs: package
     strategy:
       matrix:
-        runner: [windows-latest, ubuntu-24.04]
+        include:
+          - runner: windows-latest
+            rid: win-x64
+          - runner: ubuntu-24.04
+            rid: linux-x64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -116,6 +128,10 @@ jobs:
         with:
           name: krabpdf-nuget
           path: artifacts/nuget
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-pdf-${{ matrix.rid }}
+          path: artifacts/expected
       - shell: pwsh
         run: |
           $feed = Join-Path (Get-Location) 'artifacts/nuget'
@@ -124,3 +140,39 @@ jobs:
           $source = Join-Path (Get-Location) 'tests/dotnet/smoke.html'
           $output = Join-Path (Get-Location) 'artifacts/smoke.pdf'
           dotnet run --no-restore --project tests/dotnet/KrabPdf.Smoke.csproj -- $source $output
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash $output).Hash -ne (Get-FileHash artifacts/expected/cli.pdf).Hash) {
+            throw 'The installed NuGet and CLI produced different files'
+          }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installed-nuget
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: krabpdf-nuget
+          path: artifacts/nuget
+      - uses: actions/download-artifact@v4
+        with:
+          name: win-x64
+          path: artifacts/win-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: artifacts/linux-x64
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          package="artifacts/nuget/KrabPdf.${TAG#v}.nupkg"
+          test -f "$package"
+          zip -j artifacts/krabpdf-win-x64.zip artifacts/win-x64/krabpdf.exe artifacts/win-x64/krabpdf-server.exe
+          tar -czf artifacts/krabpdf-linux-x64.tar.gz -C artifacts/linux-x64 krabpdf krabpdf-server
+          gh release create "$TAG" --verify-tag --prerelease --generate-notes \
+            "$package" artifacts/krabpdf-win-x64.zip artifacts/krabpdf-linux-x64.tar.gz

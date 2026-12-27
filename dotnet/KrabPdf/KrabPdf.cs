@@ -8,6 +8,8 @@ public sealed record PaperSize(float WidthMm, float HeightMm);
 
 public sealed record PageMargins(float TopMm, float RightMm, float BottomMm, float LeftMm);
 
+public sealed record PageFooter(string Text, string? PageNumberFormat = null);
+
 public sealed record RenderOptions
 {
     public bool JavaScript { get; init; } = true;
@@ -15,6 +17,7 @@ public sealed record RenderOptions
     public ulong TimeoutMs { get; init; } = 30_000;
     public PaperSize? PaperSize { get; init; }
     public PageMargins? Margins { get; init; }
+    public PageFooter? Footer { get; init; }
 }
 
 public sealed class KrabPdfException(string message) : Exception(message);

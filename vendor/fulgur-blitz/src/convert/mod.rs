@@ -907,17 +907,11 @@ fn shape_paragraph_glyph_runs(
                 }
                 let glyph_start = run_glyph_offset;
 
-                let mut annotated = run
-                    .visual_clusters()
-                    .flat_map(|cluster| {
-                        let r = cluster.text_range();
-                        cluster.glyphs().map(move |g| (r.clone(), g))
-                    })
-                    .skip(glyph_start);
+                let mut text_ranges = glyph_text_ranges(run).skip(glyph_start);
 
                 let mut glyphs = Vec::new();
                 for g in glyph_run.glyphs() {
-                    let (text_range, _) = annotated.next().unwrap_or_else(|| {
+                    let text_range = text_ranges.next().unwrap_or_else(|| {
                         panic!(
                             "annotated cluster iterator exhausted before glyph_run.glyphs(); \
                              run cluster_range={:?}, glyph_start={glyph_start}",
@@ -962,6 +956,34 @@ fn shape_paragraph_glyph_runs(
         });
     }
     shaped_lines
+}
+
+/// Yield the source byte ranges in the same visual order as Parley's glyphs.
+fn glyph_text_ranges<'a>(
+    run: &'a parley::layout::Run<'a, blitz_dom::node::TextBrush>,
+) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
+    run.visual_clusters()
+        .enumerate()
+        .flat_map(move |(visual_index, cluster)| {
+            let mut range = cluster.text_range();
+            if cluster.is_ligature_start() {
+                // Parley stores the remaining characters in glyphless clusters.
+                // Include their source bytes so Krilla maps the entire ligature.
+                for index in visual_index + 1..run.len() {
+                    let Some(continuation) = run
+                        .visual_to_logical(index)
+                        .and_then(|index| run.get(index))
+                        .filter(|cluster| cluster.is_ligature_continuation())
+                    else {
+                        break;
+                    };
+                    let bytes = continuation.text_range();
+                    range.start = range.start.min(bytes.start);
+                    range.end = range.end.max(bytes.end);
+                }
+            }
+            cluster.glyphs().map(move |_| range.clone())
+        })
 }
 
 use crate::blitz_adapter::{extract_inline_svg_tree, get_attr};

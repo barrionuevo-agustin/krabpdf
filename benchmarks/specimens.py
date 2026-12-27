@@ -180,6 +180,7 @@ def main():
         parser.add_argument(f"--{flag}", type=Path, required=True)
     parser.add_argument("--version", required=True, help="Version of the supplied KrabPdf binaries")
     parser.add_argument("--html2pdf-revision", required=True, help="Git revision of both HTML2PDF binaries")
+    parser.add_argument("--specimen", choices=DOCUMENTS, help="Benchmark a single specimen")
     parser.add_argument("--preflight", action="store_true", help="Check PDF content and page count only")
     args = parser.parse_args()
     programs = {key: getattr(args, key).resolve() for key in LABELS}
@@ -187,8 +188,9 @@ def main():
     hot.update(krabpdf=args.server.resolve(), html2pdf=args.html2pdf_server.resolve())
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    documents = {args.specimen: DOCUMENTS[args.specimen]} if args.specimen else DOCUMENTS
     cases = {}
-    for key, (title, _, markers) in DOCUMENTS.items():
+    for key, (title, _, markers) in documents.items():
         source = args.source / f"{key}.html"
         file = work / source.name
         file.write_bytes(source.read_bytes())
@@ -251,7 +253,7 @@ def main():
         "order_seed": SEED, "concurrency": list(counts),
         "documents": {key: {"es": es, "en": en,
                             "sha256": hashlib.sha256(cases[key].path.read_bytes()).hexdigest()}
-                      for key, (es, en, _) in DOCUMENTS.items()},
+                      for key, (es, en, _) in documents.items()},
         "results": results,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

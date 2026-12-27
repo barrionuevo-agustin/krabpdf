@@ -8,6 +8,7 @@ type Measurement = {
   pdfs_per_second: number;
   p95_ms: number;
   peak_rss_mib: number;
+  version?: string;
 };
 type SpecimenResults<T> = Record<string, Record<string, T>>;
 type EngineResults<T> = Record<string, SpecimenResults<T>>;
@@ -18,8 +19,17 @@ type BenchmarkReport<T = Measurement> = {
   results: Record<Mode, EngineResults<T>>;
 };
 type TrialMeasurement = Partial<Measurement> & { preflight: { passes: boolean } };
+type BenchmarkSource = BenchmarkReport<TrialMeasurement> & {
+  concurrency: number[];
+  reruns?: Record<string, { versions: Record<string, string> }>;
+};
 
-export function publishBenchmark(report: BenchmarkReport<TrialMeasurement> & { concurrency: number[] }): BenchmarkReport {
+function displayVersion(version: string): string {
+  return /^[a-f0-9]{40}$/.test(version) ? version.slice(0, 7)
+    : version.replace(/^(Chromium |WeasyPrint version |sghtmltopdf |pdfpecker )/i, '');
+}
+
+export function publishBenchmark(report: BenchmarkSource): BenchmarkReport {
   const results: BenchmarkReport['results'] = { cold: {}, resident: {} };
   const engines: BenchmarkReport['engines'] = {};
   const versions: BenchmarkReport['versions'] = {};
@@ -28,13 +38,18 @@ export function publishBenchmark(report: BenchmarkReport<TrialMeasurement> & { c
   for (const mode of ['cold', 'resident'] as const) {
     for (const [engine, documents] of Object.entries(report.results[mode])) {
       const measurements: SpecimenResults<Measurement> = {};
+      const version = report.versions[engine];
       for (const [document, trials] of Object.entries(documents)) {
         const byConcurrency: Record<string, Measurement> = {};
+        const rerunVersion = report.reruns?.[document]?.versions[engine];
         for (const [workers, entry] of Object.entries(trials)) {
           if (!entry.preflight.passes) continue;
           const { pdfs_per_second, p95_ms, peak_rss_mib } = entry;
           if (pdfs_per_second === undefined || p95_ms === undefined || peak_rss_mib === undefined) continue;
           byConcurrency[workers] = { pdfs_per_second, p95_ms, peak_rss_mib };
+          if (rerunVersion && rerunVersion !== version) {
+            byConcurrency[workers].version = displayVersion(rerunVersion);
+          }
         }
         if (Object.keys(byConcurrency).length > 0) measurements[document] = byConcurrency;
       }
@@ -44,9 +59,7 @@ export function publishBenchmark(report: BenchmarkReport<TrialMeasurement> & { c
       if (engine !== 'krabpdf' && !passedSuite) continue;
       results[mode][engine] = measurements;
       engines[engine] = report.engines[engine];
-      const version = report.versions[engine];
-      versions[engine] = /^[a-f0-9]{40}$/.test(version) ? version.slice(0, 7)
-        : version.replace(/^(Chromium |WeasyPrint version |sghtmltopdf |pdfpecker )/i, '');
+      versions[engine] = displayVersion(version);
     }
   }
 
@@ -107,7 +120,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
           <tbody>
             {rows.map(({ engine, measurement }) => (
               <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
-                <th scope="row">{data.engines[engine]}<small>{data.versions[engine]}</small></th>
+                <th scope="row">{data.engines[engine]}<small>{measurement.version ?? data.versions[engine]}</small></th>
                 <td>
                   {numbers.format(measurement.pdfs_per_second)}
                   <div className="bench-track" aria-hidden="true"><span data-bench-bar style={{ width: `${100 * measurement.pdfs_per_second / maximum}%` }} /></div>

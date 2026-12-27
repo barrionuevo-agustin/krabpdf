@@ -16,6 +16,6 @@ La corrida ampliada usó los seis documentos de la vista impresa en español. Ca
 
 ## Resultados
 
-Los 282 ensayos produjeron 47.017 PDF validados. Podés seleccionar el espécimen, la modalidad y la concurrencia en la tabla. El informe JSON registra las versiones, los SHA-256 de los HTML y las comprobaciones por ensayo.
+Los resultados reúnen 294 ensayos y 50.709 PDF validados. El reporte financiero se volvió a medir con la compilación local de KrabPdf `0.1.0-alpha.3+ligatures`. Los otros cinco documentos corresponden a la versión publicada `0.1.0-alpha.3`. El informe JSON registra las versiones, los SHA-256 de los HTML y las comprobaciones por ensayo.
 
 [Comparación de los seis documentos y archivos HTML](../../#rendimiento) · [Datos por ensayo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproducir la corrida](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

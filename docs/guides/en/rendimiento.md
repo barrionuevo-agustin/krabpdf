@@ -16,6 +16,6 @@ The expanded run used the six documents from the Spanish print previews. Every e
 
 ## Results
 
-The 282 trials produced 47,017 validated PDFs. Select the specimen, mode, and concurrency in the interactive table. The JSON report records engine versions, HTML SHA-256 hashes, and per-trial checks.
+The reported results combine 294 trials and 50,709 validated PDFs. The financial report was rerun with the local KrabPdf `0.1.0-alpha.3+ligatures` build. The other five specimens use the published `0.1.0-alpha.3` build. The JSON report records engine versions, HTML SHA-256 hashes, and per-trial checks.
 
 [Compare all six documents and open their HTML](../../#rendimiento) · [Trial data](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproduce the run](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

@@ -34,3 +34,5 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
 ```
 
 Agregá `--preflight` y elegí otra ruta de salida para revisar la paginación, el tamaño, el texto y el código de barras antes de medir. [Metodología](../docs/guides/rendimiento.md)
+
+Para medir solo el informe financiero, agregá `--specimen informe` y guardá el resultado en otro JSON. La repetición con el arreglo de ligaduras usó los binarios Linux amd64 compilados con `cargo +1.101.0 build --release --locked -p krabpdf -p krabpdf-server`. Montá el directorio de esos binarios en el contenedor y pasá sus rutas en `--krabpdf` y `--server`. La corrida registra esa compilación como `0.1.0-alpha.3+ligatures` en `--version`.

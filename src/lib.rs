@@ -221,3 +221,42 @@ impl RenderBudget {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pdf_ligatures_map_to_all_source_characters() {
+        let mut assets = fulgur::AssetBundle::new();
+        assets
+            .add_font_bytes(
+                include_bytes!(
+                    "../vendor/fulgur-blitz/tests/fixtures/fonts/NotoSans-Regular.woff2"
+                )
+                .to_vec(),
+            )
+            .unwrap();
+        let bytes = Engine::builder()
+            .assets(assets)
+            .system_fonts(false)
+            .build()
+            .render(r#"<p style="font-family: 'Noto Sans'">financiero, oficina, eficaz</p>"#)
+            .unwrap();
+        let pdf = lopdf::Document::load_mem(&bytes).unwrap();
+        let text = pdf.extract_text(&[1]).unwrap();
+        assert!(text.contains("financiero, oficina, eficaz"), "{text}");
+        assert!(
+            pdf.objects.values().any(|object| {
+                object.as_stream().is_ok_and(|stream| {
+                    stream.get_plain_content().is_ok_and(|bytes| {
+                        bytes
+                            .windows(10)
+                            .any(|entry| entry.eq_ignore_ascii_case(b"<00660069>"))
+                    })
+                })
+            }),
+            "expected a single glyph to map to both f and i"
+        );
+    }
+}

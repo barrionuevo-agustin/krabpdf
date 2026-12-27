@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Informe de operaciones | Atlas Logística</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 13mm 14mm 15mm;
+      @bottom-left { content: "ATLAS LOGÍSTICA  /  INFORME DE MUESTRA"; font: 8pt Arial; color: #615751; }
+      @bottom-right { content: counter(page) " / " counter(pages); font: 9pt Arial; color: #972b1d; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #25201d; font: 10pt/1.28 Arial, sans-serif; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 41pt; line-height: .96; letter-spacing: -1.6pt; }
+    h2 { font-size: 29pt; line-height: 1.03; letter-spacing: -.8pt; margin-top: 7mm; }
+    h3 { font-size: 12pt; margin-bottom: 3mm; }
+    .sheet + .sheet { break-before: page; }
+    .mast { border-top: 2.5pt solid #972b1d; border-bottom: .6pt solid #bcaeaa; padding: 3.2mm 0; }
+    .line, .metrics, .regions, .details, .procedure { display: flex; justify-content: space-between; gap: 4mm; }
+    .mast strong { font-size: 12pt; letter-spacing: .3pt; }
+    .micro { font-size: 8pt; letter-spacing: .55pt; text-transform: uppercase; }
+    .muted { color: #615751; }
+    .cover { display: flex; align-items: flex-end; justify-content: space-between; gap: 6mm; color: #fffaf4; background: #972b1d; padding: 9mm; margin-top: 5mm; }
+    .cover p { margin-top: 4mm; }
+    .cover-index { font-size: 42pt; line-height: 1; font-weight: bold; color: #f0c7b9; }
+    .metrics { margin: 7mm 0; padding: 4.5mm 0; border-top: .6pt solid #bcaeaa; border-bottom: .6pt solid #bcaeaa; }
+    .metric { flex: 1; }
+    .metric + .metric { border-left: .6pt solid #bcaeaa; padding-left: 5mm; }
+    .metric strong { display: block; font-size: 21pt; line-height: 1.05; margin-bottom: 1.1mm; }
+    .chart { border: .6pt solid #bcaeaa; padding: 4.5mm 5mm 3.5mm; }
+    .chart header { margin-bottom: 3mm; }
+    .chart ol { list-style: none; display: flex; gap: 4mm; padding: 0; margin: 0; }
+    .chart li { flex: 1; text-align: center; }
+    .plot { height: 35mm; position: relative; border-bottom: .6pt solid #bcaeaa; }
+    .bar { position: absolute; bottom: 0; left: 18%; width: 64%; color: #fffaf4; background: #972b1d; font: bold 8pt Arial; padding-top: 2mm; }
+    .chart .month { display: block; margin-top: 2mm; }
+    .regions { margin-top: 6mm; }
+    .region { flex: 1; border-top: 1.4pt solid #972b1d; padding-top: 3mm; }
+    .region b { display: block; margin: 2mm 0 1mm; font-size: 14pt; }
+    .note { margin-top: 5mm; padding: 3mm 4mm; background: #f2e7e1; }
+    .intro { margin: 3mm 0 5mm; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+    th { text-align: left; background: #2d2420; color: #fffaf4; font-size: 8.5pt; }
+    td, th { padding: 2.3mm 2mm; }
+    td { border-bottom: .5pt solid #e1d4ce; }
+    tbody tr:nth-child(even) { background: #f7f0ec; }
+    tfoot td { border-top: 1.2pt solid #972b1d; background: #f2e7e1; font-weight: bold; }
+    .number { text-align: right; white-space: nowrap; }
+    .flag { color: #972b1d; font-weight: bold; }
+    .dispatch th:first-child { width: 18%; }
+    .dispatch th:nth-child(2) { width: 23%; }
+    .dispatch th:nth-child(3) { width: 26%; }
+    .dispatch th:nth-child(4) { width: 13%; }
+    .details { margin: 5mm 0; }
+    .details article { flex: 1; border-top: 1.2pt solid #972b1d; padding-top: 3mm; }
+    .details p { margin: 2mm 0; }
+    .procedure { border-bottom: .5pt solid #bcaeaa; padding: 4mm 0; align-items: flex-start; }
+    .procedure strong { color: #972b1d; font-size: 15pt; flex: 0 0 9mm; }
+    .procedure div { flex: 1; }
+    .procedure h3 { margin-bottom: 1mm; }
+    .contact { display: flex; justify-content: space-between; align-items: center; gap: 7mm; margin-top: 7mm; padding: 5mm; color: #fffaf4; background: #2d2420; }
+    .contact img { width: 23mm; height: 23mm; flex: 0 0 23mm; }
+    .contact a { color: #f4b39f; }
+    .contact p { margin-top: 2mm; }
+  </style>
+</head>
+<body>
+  <section class="sheet">
+    <header class="mast line">
+      <strong>ATLAS / LOGÍSTICA</strong>
+      <span class="micro muted">Cuaderno semestral · S1 2026</span>
+    </header>
+    <div class="cover">
+      <div>
+        <h1>Informe de<br>operaciones</h1>
+        <p>Red de distribución · Enero a junio 2026</p>
+      </div>
+      <span class="cover-index">S1</span>
+    </div>
+    <div class="metrics">
+      <div class="metric"><strong id="total"></strong><span>Unidades despachadas</span></div>
+      <div class="metric"><strong id="routes"></strong><span>Despachos registrados</span></div>
+      <div class="metric"><strong id="sites"></strong><span>Centros operativos</span></div>
+    </div>
+    <div class="chart">
+      <header class="line"><strong>Volumen mensual</strong><span class="micro muted">Unidades</span></header>
+      <ol id="chart" aria-label="Volumen mensual"></ol>
+    </div>
+    <div class="regions" id="regions"></div>
+    <p class="note"><strong>Alcance.</strong> Esta muestra usa registros sintéticos. El HTML calcula el gráfico, las filas y los totales antes de imprimir.</p>
+  </section>
+
+  <section class="sheet">
+    <header class="mast line">
+      <strong>ATLAS / LOGÍSTICA</strong>
+      <span class="micro muted">S1 2026 · Extracto operativo</span>
+    </header>
+    <h2>Registro de despachos</h2>
+    <p class="intro">Movimientos de los tres centros durante el semestre. Las diferencias de plazo se detallan en la página siguiente.</p>
+    <table class="dispatch">
+      <thead><tr><th>Referencia</th><th>Mes</th><th>Centro</th><th class="number">Unid.</th><th>Estado</th></tr></thead>
+      <tbody id="dispatch"></tbody>
+      <tfoot><tr><td colspan="3">Total del semestre</td><td class="number" id="dispatch-total"></td><td></td></tr></tfoot>
+    </table>
+    <p class="note">Cada fila corresponde a un despacho. Las unidades incluyen mercadería distribuida y repuestos de mantenimiento.</p>
+  </section>
+
+  <section class="sheet">
+    <header class="mast line">
+      <strong>ATLAS / LOGÍSTICA</strong>
+      <span class="micro muted">S1 2026 · Control</span>
+    </header>
+    <h2>Control de entregas</h2>
+    <p class="intro">Seguimiento de entregas fuera de plazo y revisión de los pasos de cierre del semestre.</p>
+    <div class="details">
+      <article><span class="micro muted">En plazo</span><p><strong id="on-time"></strong></p><p>Entregas confirmadas dentro de la ventana prevista.</p></article>
+      <article><span class="micro muted">Con demora</span><p><strong id="late"></strong></p><p>Movimientos derivados a revisión de ruta.</p></article>
+    </div>
+    <h3>Despachos con demora</h3>
+    <table>
+      <thead><tr><th>Referencia</th><th>Centro</th><th>Motivo</th></tr></thead>
+      <tbody id="exceptions"></tbody>
+    </table>
+    <div class="procedure"><strong>01</strong><div><h3>Contrastar la salida</h3><p>Revisar el registro de despacho y la cantidad confirmada en el centro.</p></div></div>
+    <div class="procedure"><strong>02</strong><div><h3>Confirmar la entrega</h3><p>Comparar la fecha de recepción con la ventana de servicio original.</p></div></div>
+    <div class="procedure"><strong>03</strong><div><h3>Cerrar la incidencia</h3><p>Registrar la causa y anexar el comprobante al movimiento.</p></div></div>
+    <div class="contact">
+      <div>
+        <strong>Sobre este documento</strong>
+        <p>El PDF se generó con KrabPdf a partir de un solo archivo HTML con CSS de impresión y JavaScript inline.</p>
+        <p><a href="https://barrionuevo-agustin.github.io/krabpdf/">Consultar las guías de KrabPdf</a></p>
+      </div>
+      <img width="87" height="87" alt="Código QR de la web de KrabPdf" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACUAAAAlAQAAAADt5R2uAAAAzklEQVR4nGP8z8DA8JOJAQSQSZaPupJcFozf7226Icnyt+s9syQTw6e3DQxMDFzVDQyM32+bh0ky/XT2ecjA8P/H9f8/mD56HVnNwPB3qR17BcO3uevlfzD8ex5b9IPhQyDXyx8sPM+OzfvI8PWMauQPpn96B/8yMHycxfTyBwsje55MMcP3k6+P/mD6u/JhIAPDl3mSLBUs3GGXGBgYPghqBf5g/P6cbRITw5dQZtYKJob/Fz8zMHwJTzrwg+H75fdVPxg+CEp9/cGIwxcASPNUcJHQbvwAAAAASUVORK5CYII=">
+    </div>
+  </section>
+  <script>
+    window.onload = () => {
+      const months = [
+        ['Enero', 614, 520, 811], ['Febrero', 740, 609, 806],
+        ['Marzo', 802, 761, 931], ['Abril', 758, 833, 845],
+        ['Mayo', 915, 808, 912], ['Junio', 1040, 903, 918],
+      ];
+      const centers = ['Norte', 'Pilar', 'Puerto'];
+      const delays = { 4: 'Ventana de carga', 11: 'Cambio de recorrido', 16: 'Recepción reprogramada' };
+      const rows = months.flatMap(([month, ...counts]) => counts.map((units, site) => ({ month, units, site })));
+      const format = value => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const set = (id, value) => document.getElementById(id).textContent = value;
+      const total = rows.reduce((sum, row) => sum + row.units, 0);
+      set('total', format(total));
+      set('routes', rows.length);
+      set('sites', centers.length);
+      set('dispatch-total', format(total));
+      set('late', Object.keys(delays).length + ' despachos');
+      set('on-time', (rows.length - Object.keys(delays).length) + ' despachos');
+      const volumes = months.map(([month, ...counts]) => [month, counts.reduce((sum, n) => sum + n, 0)]);
+      document.getElementById('chart').innerHTML = volumes.map(([month, units]) =>
+        '<li><div class="plot"><span class="bar" style="height:' + Math.round(units / 30) + '%">' +
+        format(units) + '</span></div><span class="month">' + month.slice(0, 3) + '</span></li>').join('');
+      document.getElementById('regions').innerHTML = centers.map((name, site) =>
+        '<div class="region"><span class="micro muted">Centro ' + name + '</span><b>' +
+        format(rows.filter(row => row.site === site).reduce((sum, row) => sum + row.units, 0)) +
+        '</b><span>unidades despachadas</span></div>').join('');
+      rows.forEach(({ month, units, site }, i) => {
+        const reference = 'AL-' + String(i + 1).padStart(3, '0');
+        const delayed = delays[i];
+        const row = document.createElement('tr');
+        row.innerHTML = '<td>' + reference + '</td><td>' + month + '</td><td>' + centers[site] +
+          '</td><td class="number">' + format(units) + '</td><td class="' + (delayed ? 'flag' : '') + '">' +
+          (delayed ? 'Demorado' : 'Entregado') + '</td>';
+        document.getElementById('dispatch').appendChild(row);
+        if (delayed) {
+          const exception = document.createElement('tr');
+          exception.innerHTML = '<td class="flag">' + reference + '</td><td>' + centers[site] + '</td><td>' + delayed + '</td>';
+          document.getElementById('exceptions').appendChild(exception);
+        }
+      });
+    };
+  </script>
+</body>
+</html>

@@ -34,7 +34,8 @@ jobs:
           printf '%s  %s\n' '3096d4e613c82efeb872659e1e1042ae88115bc0451060d03b263e5e22ec8ee5' "$work/server.tar.gz" | sha256sum --check
           tar -xzf "$work/server.tar.gz" -C "$work"
           chmod +x "$work/krabpdf-server"
-          perf_path="$(find /usr/lib/linux-tools -type f -name perf | sort -V | tail -n 1)"
+          perf_path="$(find /usr/lib -maxdepth 4 -type f -name perf | sort -V | tail -n 1)"
+          test -x "$perf_path"
           sudo "$perf_path" --version
           python benchmarks/profile_linux.py --server "$work/krabpdf-server" \
             --perf "$perf_path" --work "$work" --output profile-output

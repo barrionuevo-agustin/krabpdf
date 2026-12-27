@@ -5,6 +5,7 @@ const base = import.meta.env.BASE_URL;
 
 const englishGuideSlugs: Record<string, string> = {
   rendimiento: 'benchmarks',
+  'rendimiento-alpha2': 'alpha2-benchmarks',
   'rendimiento-linux': 'linux-benchmarks',
   'perfil-linux': 'linux-profiling',
   'factura-linux': 'linux-invoice',

@@ -1,5 +1,7 @@
 # Reproducir los benchmarks
 
+La corrida de **0.1.0-alpha.2** en Linux incluye REST con 1, 4 y 8 clientes, un control anterior a la corrección del pie y el NuGet instalado en .NET 10. [Resultados y método de alpha.2](../docs/guides/rendimiento-alpha2.md) · [Datos por ensayo](results/alpha2)
+
 ## Windows x64
 
 Ejecutá la suite desde la raíz del repositorio. Usá los binarios publicados de KrabPdf y las mismas versiones de los otros motores para comparar con la corrida publicada.

@@ -14,10 +14,13 @@ cargo run --locked -- render document.html document.pdf
 - [Command-line usage](docs/guides/cli.md)
 - [REST and gRPC server](docs/guides/server.md)
 - [HTML and CSS compatibility](docs/guides/compatibility.md)
+- [Alpha.2 benchmarks on Linux](docs/guides/en/rendimiento-alpha2.md)
 - [Benchmarks and methodology](docs/guides/rendimiento.md)
 - [Linux throughput and memory under concurrent load](docs/guides/rendimiento-linux.md)
 - [Linux profiling and before-and-after optimization results](docs/guides/perfil-linux.md)
 - [Mipyme invoice benchmark and print verification](docs/guides/factura-linux.md)
+
+With four concurrent REST requests on Linux, **0.1.0-alpha.2** generated **841.82 one-page delivery notes/s** and **1.75 ten-page Mipyme invoices/s**. The invoice measured **2,484.4 ms at p95** and **189.4 MiB peak server RSS**. The report includes results at 1, 4, and 8 concurrent clients, measurements from the installed NuGet, and the comparison with the build before the footer fix. [Benchmark report](docs/guides/en/rendimiento-alpha2.md) · [Informe en español](docs/guides/rendimiento-alpha2.md) · [Trial data](benchmarks/results/alpha2)
 
 In the Windows x64 benchmark, KrabPdf rendered the three-page JavaScript report in **30.5 ms** from the installed NuGet and **36.3 ms** through a persistent REST server at p50. Persistent Chrome measured **47.9 ms** (159) and **106.2 ms** (135, the Mipyme baseline). [Reproduce the benchmark](benchmarks/README.md) · [Raw samples](benchmarks/results/windows-x64.json)
 

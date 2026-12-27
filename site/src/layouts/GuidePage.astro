@@ -8,7 +8,7 @@ interface Props { guide: CollectionEntry<'guides'> | CollectionEntry<'guidesEn'>
 const { guide, locale } = Astro.props;
 const { Content } = await render(guide);
 const guides = await getCollection(guide.collection);
-const orderedIds = ['dotnet', 'cli', 'server', 'compatibility', 'rendimiento', 'rendimiento-linux', 'perfil-linux', 'factura-linux'];
+const orderedIds = ['dotnet', 'cli', 'server', 'compatibility', 'rendimiento-alpha2', 'rendimiento', 'rendimiento-linux', 'perfil-linux', 'factura-linux'];
 guides.sort((a, b) => orderedIds.indexOf(a.id) - orderedIds.indexOf(b.id));
 ---
 

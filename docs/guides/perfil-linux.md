@@ -24,6 +24,8 @@ El benchmark descarga la release publicada y compila el servidor optimizado con 
 
 La prueba corrió en Ubuntu 24.04.5 x64, con cuatro vCPU AMD EPYC 9V74 y 15,6 GiB de RAM. Compara la release **v0.1.0-alpha.1** con el commit **`e67f0b4`**. Los documentos son el remito de una página, el informe con JavaScript de tres páginas y el libro de 280 filas y ocho páginas de las pruebas originales. [Ejecución pareada](https://github.com/barrionuevo-agustin/krabpdf/actions/runs/52126361393) · [Benchmark original en Linux](https://barrionuevo-agustin.github.io/krabpdf/docs/rendimiento-linux/)
 
+<div class="table-scroll" role="region" aria-label="Rendimiento, latencia, memoria y CPU antes y después" tabindex="0">
+
 | Documento | Simultáneas | PDF/s antes → después | p95 (ms) | RAM pico (MiB) | CPU (ms/PDF) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Remito | 1 | 65,5 → 250,5 | 17,1 → 4,9 | 23,3 → 23,9 | 15,1 → 3,8 |
@@ -38,6 +40,8 @@ La prueba corrió en Ubuntu 24.04.5 x64, con cuatro vCPU AMD EPYC 9V74 y 15,6 Gi
 | Libro | 2 | 40,2 → 52,3 | 55,9 → 43,4 | 75,8 → 76,3 | 49,3 → 37,9 |
 | Libro | 4 | 50,0 → 63,5 | 101,4 → 80,0 | 151,1 → 147,1 | 70,5 → 55,0 |
 | Libro | 8 | 49,2 → 61,9 | 219,1 → 176,7 | 257,9 → 277,8 | 74,5 → 59,0 |
+
+</div>
 
 Con cuatro simultáneas, el informe multiplicó por **4,67** los PDF por segundo y usó **80 % menos CPU por PDF**. Su pico de RAM subió **6,7 MiB**. En el servidor optimizado, de cuatro a ocho simultáneas el informe ganó **3,7 %** de rendimiento, con un p95 que pasó de **32,3 a 66,9 ms**. En ese mismo tramo el remito ganó **16,4 %** y el libro perdió **2,5 %** de rendimiento.
 

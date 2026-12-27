@@ -1,6 +1,8 @@
 # Reproducir los benchmarks
 
-Ejecutá la suite desde la raíz del repositorio en Windows x64. Usá los binarios publicados de KrabPdf y las mismas versiones de los otros motores para comparar con la corrida publicada.
+## Windows x64
+
+Ejecutá la suite desde la raíz del repositorio. Usá los binarios publicados de KrabPdf y las mismas versiones de los otros motores para comparar con la corrida publicada.
 
 | Motor | Versión de la corrida publicada |
 | --- | --- |
@@ -33,4 +35,28 @@ Los valores predeterminados son tres calentamientos por combinación, 25 muestra
 
 La suite requiere fuentes del sistema. Para comparar equipos, registrá las fuentes disponibles, el sistema operativo y el tipo de hardware. Ejecutá los motores en el mismo equipo, con los demás trabajos pesados detenidos. El corredor usa un orden pseudoaleatorio reproducible y procesa una conversión por vez.
 
-[Resultados y método de la corrida publicada](../docs/guides/rendimiento.md)
+[Resultados y método de la corrida en Windows](../docs/guides/rendimiento.md)
+
+## Linux x64
+
+El workflow de GitHub Actions prepara Ubuntu 24.04, descarga los binarios publicados y ejecuta la comparación en serie y la prueba de carga en dos máquinas del mismo tipo. Descargá los artefactos `linux-benchmark-serial` y `linux-benchmark-load` desde la ejecución. [Workflow de benchmarks en Linux](https://github.com/barrionuevo-agustin/krabpdf/actions/workflows/benchmark-linux.yml)
+
+```sh
+gh workflow run benchmark-linux.yml --ref master
+gh run download RUN_ID --pattern 'linux-benchmark-*'
+```
+
+Para repetir solo la prueba de carga con Python 3.10 o posterior, prepará las dependencias de Python, las fuentes Liberation y los binarios de Linux x64. Usá los documentos sintéticos de esta suite en un entorno aislado. La prueba desactiva el sandbox de Chrome en Linux, enlaza sus endpoints de prueba a la máquina local y reutiliza una pestaña por cliente.
+
+```sh
+python -m pip install -r benchmarks/requirements.txt
+python benchmarks/load.py \
+  --server /ruta/krabpdf-server \
+  --chrome /ruta/chrome-headless-shell \
+  --concurrency 1 2 4 8 --seconds 6 --trials 3 --warmups 3 \
+  --work /ruta/bench-work --output /ruta/bench-load.json
+```
+
+El proceso se reinicia por ensayo. Cada cliente conserva su conexión REST o pestaña y emite una conversión por vez. La ventana cronometrada empieza después de los calentamientos y termina cuando concluyen las últimas conversiones iniciadas dentro de la ventana. El corredor comprueba la firma y el cierre de cada PDF, y verifica el contenido de cada salida distinta al finalizar. Los resultados incluyen errores, p50, p95, PDF válidos por segundo, RSS pico muestreado y el máximo de RSS (`VmHWM`) del proceso principal cuando Linux lo expone.
+
+[Resultados y método de la corrida en Linux](../docs/guides/rendimiento-linux.md)

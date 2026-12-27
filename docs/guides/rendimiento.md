@@ -5,7 +5,7 @@ description: Mediciones reproducibles de tiempo, memoria y fidelidad de KrabPdf 
 
 # Rendimiento y comparativas
 
-Medimos el tiempo de conversión y la memoria residente con tres documentos sintéticos. La corrida del 27 de diciembre de 2026 incluyó 855 conversiones medidas. KrabPdf obtuvo la menor latencia mediana entre los procesos nuevos que completaron cada caso. Con el motor cargado, el informe de tres páginas tardó 30,5 ms desde .NET y 36,3 ms por REST.
+Medimos el tiempo de conversión y la memoria residente con tres documentos sintéticos. La corrida en Windows del 27 de diciembre de 2026 incluyó 855 conversiones medidas. KrabPdf obtuvo la menor latencia mediana entre los procesos nuevos que completaron cada caso. Con el motor cargado, el informe de tres páginas tardó 30,5 ms desde .NET y 36,3 ms por REST. [Resultados en Linux y bajo carga concurrente](https://barrionuevo-agustin.github.io/krabpdf/docs/rendimiento-linux/)
 
 ## Condiciones
 
@@ -56,4 +56,4 @@ En el informe, REST redujo la mediana de tiempo un **24 %** frente a Chrome 159 
 
 La memoria es la mediana de los picos de RSS observados. Un hilo intenta muestrear el proceso y sus descendientes cada 5 ms. La suma puede contar páginas compartidas varias veces y puede perder picos breves. En el modo persistente, el valor incluye .NET, el servidor REST o el navegador completo según la fila. El JSON también guarda el RSS antes de los calentamientos y la media de tiempo de CPU del proceso de KrabPdf en .NET y REST.
 
-El alcance es una máquina Windows y una conversión simultánea. Las cifras no estiman capacidad máxima bajo concurrencia ni consumo en Linux. [Reproducir la prueba](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks) · [Datos por muestra](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/windows-x64.json)
+Estas cifras corresponden a una máquina Windows y una conversión simultánea. [Reproducir la prueba](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks) · [Datos por muestra](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/windows-x64.json)

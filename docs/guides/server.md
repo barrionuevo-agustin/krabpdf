@@ -7,6 +7,8 @@ description: Ejecutar KrabPdf como un servicio HTTP y gRPC.
 
 El archivo de la publicación incluye `krabpdf-server` para Linux x64 con glibc 2.35 o posterior y `krabpdf-server.exe` para Windows x64. Extraelo y ejecutalo en el servidor. [Descargar KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.1)
 
+Para el archivo Linux de `0.1.0-alpha.1`, aplicá `chmod +x krabpdf-server` después de descomprimirlo.
+
 También podés arrancar el servicio desde el repositorio con Rust 1.101 o posterior.
 
 ```shell

@@ -12,6 +12,8 @@ Las entradas son HTML generado por Razor desde las plantillas originales con dat
 
 Las cuatro interfaces produjeron el mismo SHA-256 con la factura A de 65 ítems en Windows x64. La prueba usó el NuGet instalado desde un origen local, la CLI y el servidor con REST y gRPC. En .NET, la prueba también comprobó que un error de script llega al llamador y que una cancelación interrumpe un script en ejecución.
 
-La comparación verifica las señales de la tabla y tolera diferencias de composición. El logo de control queda alrededor de 2,65 pt más arriba que en la referencia. La reproducción de operaciones usa datos sintéticos. El resultado depende de las fuentes disponibles. La integración con un almacenamiento S3 de Mipyme requiere una prueba en su entorno.
+La comparación verifica las señales de la tabla y tolera diferencias de composición. El logo de control queda alrededor de 2,65 pt más arriba que en la referencia. La reproducción de operaciones usa datos sintéticos. El resultado depende de las fuentes disponibles.
+
+En una prueba aislada se ejecutaron el handler de print-center y el cliente S3 de Mipyme con un endpoint HTTP local. El NuGet generó el PDF clínico con logo WebP. El destino recibió el mismo PDF con `application/pdf`, el bucket y la clave solicitados. El handler devolvió el evento de finalización. La validación clínica y un error de renderizado impidieron subir los casos fallidos. Queda por probar el cambio en el entorno de despliegue de Mipyme.
 
 La verificación pública del paquete instala el mismo NuGet en Linux x64 y Windows x64 y comprueba el PDF de las cuatro interfaces con una entrada distribuible. La web de Astro publica estas guías y usa GSAP para las transiciones respetando la preferencia del usuario sobre movimiento. [Pruebas públicas](https://github.com/barrionuevo-agustin/krabpdf/actions/workflows/verify.yml) · [Web de KrabPdf](https://barrionuevo-agustin.github.io/krabpdf/)

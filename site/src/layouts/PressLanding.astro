@@ -1,7 +1,7 @@
 ---
 import { ArrowDownRight, CodeXml, Cpu, FileText } from 'lucide-react';
 import PressSite from './PressSite.astro';
-import BenchmarkTable, { type BenchmarkReport } from '../components/press/BenchmarkTable';
+import BenchmarkTable, { publishBenchmark } from '../components/press/BenchmarkTable';
 import IntegrationExamples from '../components/press/IntegrationExamples';
 import Playground from '../components/press/Playground';
 import SpecimenBook from '../components/press/SpecimenBook';
@@ -11,12 +11,7 @@ import benchmarkReport from '../../../benchmarks/results/specimens-linux.json';
 
 interface Props { locale: Locale }
 const { locale } = Astro.props;
-const benchmarkSummary: BenchmarkReport = JSON.parse(JSON.stringify({
-  documents: benchmarkReport.documents,
-  engines: benchmarkReport.engines,
-  versions: benchmarkReport.versions,
-  results: benchmarkReport.results,
-}, (key, value) => key === 'trials' ? undefined : value));
+const benchmarkSummary = publishBenchmark(benchmarkReport);
 const copy = {
   es: {
     title: 'KrabPdf · HTML y CSS a PDF vectorial en Rust',
@@ -24,7 +19,7 @@ const copy = {
     kicker: 'Motor nativo de HTML a PDF', hero: 'HTML & CSS a PDF vectorial.', heroAccent: 'A velocidad de Rust.',
     detail: 'Motor nativo sin Chromium para documentos que conservan texto, gráficos vectoriales y diseño de página.',
     playground: 'Probar el playground', benchmarks: 'Rendimiento del Specimen Book.',
-    benchmarksDetail: 'Seis documentos del catálogo, el mismo HTML y cuatro CPU lógicas en Linux.',
+    benchmarksDetail: 'Mismo HTML y cuatro CPU lógicas en Linux. Cada competidor de la tabla aprobó los seis documentos en su modalidad.',
     specimens: 'documentos con su HTML y CSS.', integrate: 'Integra KrabPdf.',
     integrationDetail: 'Genera un PDF desde Rust, la terminal, .NET o tu servicio. Todas las integraciones usan el mismo motor nativo.',
     stages: 'Etapas del renderizado', engine: 'Motor Rust', pdf: 'PDF vectorial',
@@ -35,7 +30,7 @@ const copy = {
     kicker: 'Native HTML-to-PDF engine', hero: 'HTML & CSS to vector PDF.', heroAccent: 'At Rust speed.',
     detail: 'A native engine without Chromium for documents that retain text, vector graphics, and page layout.',
     playground: 'Try the playground', benchmarks: 'Specimen Book benchmarks.',
-    benchmarksDetail: 'Six documents from the book, the same HTML, and four logical CPUs on Linux.',
+    benchmarksDetail: 'Same HTML and four logical CPUs on Linux. Each listed competitor passed all six documents in its benchmark mode.',
     specimens: 'documents with HTML and CSS source.', integrate: 'Integrate KrabPdf.',
     integrationDetail: 'Generate PDFs from Rust, the command line, .NET, or your service. Every integration uses the same native engine.',
     stages: 'Rendering stages', engine: 'Rust engine', pdf: 'Vector PDF',

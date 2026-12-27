@@ -13,7 +13,7 @@ import psutil
 import websocket
 
 from measure import Sampling, memory_tree
-from run import MIB, cpu_seconds, grade
+from run import MIB, cpu_seconds, validation
 
 
 def linux_high_water(pid):
@@ -80,7 +80,7 @@ def trial(pid, calls, case, seconds, warmups, single_process=False):
         documents.update(unique)
         errors.update(client_errors)
 
-    checks = {digest: grade(pdf, case) for digest, pdf in documents.items()}
+    checks = {digest: validation(pdf, case) for digest, pdf in documents.items()}
     valid = []
     for samples, _, _, _ in clients:
         for duration, digest in samples:

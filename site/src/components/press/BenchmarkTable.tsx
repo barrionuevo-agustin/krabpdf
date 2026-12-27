@@ -5,18 +5,53 @@ import { guidePath, textFor, type Locale } from '../../i18n';
 
 type Mode = 'cold' | 'resident';
 type Measurement = {
-  preflight: { passes: boolean };
-  pdfs_per_second?: number;
-  p95_ms?: number;
-  peak_rss_mib?: number;
+  pdfs_per_second: number;
+  p95_ms: number;
+  peak_rss_mib: number;
 };
-
-export type BenchmarkReport = {
+type SpecimenResults<T> = Record<string, Record<string, T>>;
+type EngineResults<T> = Record<string, SpecimenResults<T>>;
+type BenchmarkReport<T = Measurement> = {
   documents: Record<string, Record<Locale, string>>;
   engines: Record<string, string>;
   versions: Record<string, string>;
-  results: Record<Mode, Record<string, Record<string, Record<string, Measurement>>>>;
+  results: Record<Mode, EngineResults<T>>;
 };
+type TrialMeasurement = Partial<Measurement> & { preflight: { passes: boolean } };
+
+export function publishBenchmark(report: BenchmarkReport<TrialMeasurement> & { concurrency: number[] }): BenchmarkReport {
+  const results: BenchmarkReport['results'] = { cold: {}, resident: {} };
+  const engines: BenchmarkReport['engines'] = {};
+  const versions: BenchmarkReport['versions'] = {};
+  const specimenIds = Object.keys(report.documents);
+
+  for (const mode of ['cold', 'resident'] as const) {
+    for (const [engine, documents] of Object.entries(report.results[mode])) {
+      const measurements: SpecimenResults<Measurement> = {};
+      for (const [document, trials] of Object.entries(documents)) {
+        const byConcurrency: Record<string, Measurement> = {};
+        for (const [workers, entry] of Object.entries(trials)) {
+          if (!entry.preflight.passes) continue;
+          const { pdfs_per_second, p95_ms, peak_rss_mib } = entry;
+          if (pdfs_per_second === undefined || p95_ms === undefined || peak_rss_mib === undefined) continue;
+          byConcurrency[workers] = { pdfs_per_second, p95_ms, peak_rss_mib };
+        }
+        if (Object.keys(byConcurrency).length > 0) measurements[document] = byConcurrency;
+      }
+      if (Object.keys(measurements).length === 0) continue;
+      const passedSuite = specimenIds.every(document =>
+        report.concurrency.every(workers => measurements[document]?.[workers] !== undefined));
+      if (engine !== 'krabpdf' && !passedSuite) continue;
+      results[mode][engine] = measurements;
+      engines[engine] = report.engines[engine];
+      const version = report.versions[engine];
+      versions[engine] = /^[a-f0-9]{40}$/.test(version) ? version.slice(0, 7)
+        : version.replace(/^(Chromium |WeasyPrint version |sghtmltopdf |pdfpecker )/i, '');
+    }
+  }
+
+  return { documents: report.documents, engines, versions, results };
+}
 
 export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport; locale: Locale }) {
   const text = textFor(locale);
@@ -25,11 +60,11 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
   const [workers, setWorkers] = useState('4');
   const table = useRef<HTMLTableElement>(null);
   const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const rows = Object.entries(data.results[mode]).map(([engine, documents]) => ({
-    engine,
-    measurement: documents[document][workers],
-  }));
-  const maximum = Math.max(1, ...rows.map(({ measurement }) => measurement.pdfs_per_second ?? 0));
+  const rows = Object.entries(data.results[mode]).flatMap(([engine, documents]) => {
+    const measurement = documents[document]?.[workers];
+    return measurement ? [{ engine, measurement }] : [];
+  });
+  const maximum = Math.max(1, ...rows.map(({ measurement }) => measurement.pdfs_per_second));
 
   useEffect(() => {
     const media = gsap.matchMedia();
@@ -72,19 +107,18 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
           <tbody>
             {rows.map(({ engine, measurement }) => (
               <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
-                <th scope="row">{data.engines[engine]}<small>{data.versions[engine].replace(/^(Chromium |WeasyPrint version |wkhtmltopdf )/, '')}</small></th>
-                {measurement.pdfs_per_second !== undefined ? <>
-                  <td>
-                    {numbers.format(measurement.pdfs_per_second)}
-                    <div className="bench-track" aria-hidden="true"><span data-bench-bar style={{ width: `${100 * measurement.pdfs_per_second / maximum}%` }} /></div>
-                  </td>
-                  <td>{numbers.format(measurement.p95_ms!)}</td>
-                  <td>{numbers.format(measurement.peak_rss_mib!)}</td>
-                </> : <td colSpan={3} className="bench-unavailable">
-                  {measurement.preflight.passes ? text('Ensayo incompleto', 'Incomplete trial') : text('PDF fuera de los criterios', 'PDF failed validation')}
-                </td>}
+                <th scope="row">{data.engines[engine]}<small>{data.versions[engine]}</small></th>
+                <td>
+                  {numbers.format(measurement.pdfs_per_second)}
+                  <div className="bench-track" aria-hidden="true"><span data-bench-bar style={{ width: `${100 * measurement.pdfs_per_second / maximum}%` }} /></div>
+                </td>
+                <td>{numbers.format(measurement.p95_ms)}</td>
+                <td>{numbers.format(measurement.peak_rss_mib)}</td>
               </tr>
             ))}
+            {rows.length === 0 && <tr><td colSpan={4} className="bench-unavailable">
+              {text('Sin resultados validados para esta selección.', 'No validated results for this selection.')}
+            </td></tr>}
           </tbody>
         </table>
       </div>

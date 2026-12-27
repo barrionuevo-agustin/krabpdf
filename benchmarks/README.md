@@ -1,27 +1,36 @@
 # Reproducir el benchmark del Specimen Book
 
-La suite mide los seis documentos del catálogo. La compilación de Astro exporta el mismo HTML, CSS y fuentes embebidas que la vista impresa en español. Conservá el resultado en un directorio con espacio para los PDF y perfiles temporales. En la corrida publicada se usó `/dev/shm` para ese almacenamiento.
+La suite mide los seis documentos del catálogo. La compilación de Astro exporta el HTML, CSS y las fuentes embebidas de la vista impresa en español. El informe guarda el SHA-256 de cada archivo.
 
 ```bash
 npm --prefix site ci
 npm --prefix site run build
-cargo +1.101.0 build --release --locked -p krabpdf -p krabpdf-server
-python3 -m pip install -r benchmarks/requirements.txt
+docker build --platform linux/amd64 -t krabpdf-specimen-benchmark -f benchmarks/Dockerfile benchmarks
 ```
 
-Instalá Chromium Headless Shell, WeasyPrint y wkhtmltopdf en el mismo entorno. Para repetir la asignación del ensayo, ajustá `0-3` a cuatro CPU lógicas disponibles. En Debian, la variante de wkhtmltopdf permite usar Qt sin pantalla.
+La imagen parte de Gotenberg 9.17.0 slim y prepara los siete motores en el mismo entorno Debian. Gotenberg convierte por `/forms/convert/html` y PdfPecker usa su herramienta oficial para .NET 10. Ajustá `0-3` a cuatro CPU lógicas disponibles en Docker.
 
 ```bash
-QT_QPA_PLATFORM=offscreen taskset -c 0-3 python3 benchmarks/specimens.py \
-  --krabpdf target/release/krabpdf \
-  --server target/release/krabpdf-server \
-  --chromium "$(command -v chromium-headless-shell)" \
-  --weasyprint "$(command -v weasyprint)" \
-  --wkhtmltopdf "$(command -v wkhtmltopdf)" \
+docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
+  --tmpfs /tmp:rw,size=512m \
+  --mount "type=bind,source=$PWD/benchmarks,target=/repo/benchmarks,readonly" \
+  --mount "type=bind,source=$PWD/site/dist/specimen-source,target=/specimen-source,readonly" \
+  --mount "type=bind,source=$PWD/benchmarks/results,target=/results" \
+  krabpdf-specimen-benchmark \
+  --krabpdf /usr/local/bin/krabpdf \
+  --server /usr/local/bin/krabpdf-server \
   --version 0.1.0-alpha.3 \
-  --source site/dist/specimen-source \
-  --work /dev/shm/krab-specimen-benchmark \
-  --output benchmarks/results/specimens-linux.json
+  --chromium /usr/bin/chromium-headless-shell \
+  --weasyprint /usr/bin/weasyprint \
+  --sghtmltopdf /usr/local/bin/sghtmltopdf \
+  --html2pdf /usr/local/bin/htmltopdf \
+  --html2pdf-server /usr/local/bin/htmltopdf-server \
+  --html2pdf-revision e7606564d9a0a24e4f55e07cf0ab642bd62c04a5 \
+  --pdfpecker /usr/local/bin/pdfpecker \
+  --gotenberg /usr/bin/gotenberg \
+  --source /specimen-source \
+  --work /dev/shm/specimens \
+  --output /results/specimens-linux.json
 ```
 
-Usá `--preflight` y una ruta de salida diferente para verificar la paginación, el tamaño, el texto y el código de barras antes de medir. [Metodología](../docs/guides/rendimiento.md)
+Agregá `--preflight` y elegí otra ruta de salida para revisar la paginación, el tamaño, el texto y el código de barras antes de medir. [Metodología](../docs/guides/rendimiento.md)

@@ -11,6 +11,7 @@ import sys
 from threading import Event, Thread
 import time
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import psutil
 import websocket
@@ -201,16 +202,31 @@ def rest_server(program, workers):
 
 
 @contextmanager
-def rest_connection(port):
+def http_server(command, port, health_path, **kwargs):
+    with worker(command, stdout=subprocess.DEVNULL, **kwargs) as process:
+        def healthy():
+            with urlopen(f"http://127.0.0.1:{port}{health_path}", timeout=1) as response:
+                return 200 <= response.status < 300
+
+        wait_for(process, healthy)
+        yield process.pid, port
+
+
+@contextmanager
+def rest_connection(port, path="/v1/render", content_type="application/json"):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=TIMEOUT_SECONDS)
 
     def request(body):
-        connection.request("POST", "/v1/render", body, {"Content-Type": "application/json"})
-        with connection.getresponse() as response:
-            pdf = response.read()
-            if response.status != 200 or response.getheader("Content-Type") != "application/pdf":
-                raise RuntimeError(f"REST render failed: {response.status} {pdf[:200]!r}")
-            return pdf
+        try:
+            connection.request("POST", path, body, {"Content-Type": content_type})
+            with connection.getresponse() as response:
+                pdf = response.read()
+                if response.status != 200 or response.getheader("Content-Type", "").split(";", 1)[0] != "application/pdf":
+                    raise RuntimeError(f"REST render failed: {response.status} {pdf[:200]!r}")
+                return pdf
+        except (OSError, http.client.HTTPException) as error:
+            connection.close()
+            raise RuntimeError(f"REST request failed: {error}") from error
 
     try:
         yield request
@@ -225,6 +241,14 @@ def rest_payload(html, options=None):
     return json.dumps(request, ensure_ascii=False).encode("utf-8")
 
 
+def gotenberg_payload(html):
+    boundary = uuid4().hex
+    head = (f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="files"; filename="index.html"\r\n'
+            "Content-Type: text/html; charset=utf-8\r\n\r\n").encode("ascii")
+    return head + html + f"\r\n--{boundary}--\r\n".encode("ascii"), f"multipart/form-data; boundary={boundary}"
+
+
 def cli_command(key, program, case, output, profile):
     if key == "krabpdf":
         return [program, "render", str(case.path), str(output)]
@@ -232,8 +256,10 @@ def cli_command(key, program, case, output, profile):
         return [program, *browser_args(profile), "--no-pdf-header-footer", f"--print-to-pdf={output}", case.path.as_uri()]
     if key == "weasyprint":
         return [program, "--quiet", str(case.path), str(output)]
-    # wkhtmltopdf uses command-line geometry rather than CSS @page for this run.
-    edges = [item for side in ("top", "right", "bottom", "left") for item in (f"--margin-{side}", "0mm")]
-    return [program, "--quiet", "--encoding", "utf-8", "--disable-smart-shrinking", "--javascript-delay", "0",
-            "--page-width", f"{case.width_mm}mm", "--page-height", f"{case.height_mm}mm", *edges,
-            str(case.path), str(output)]
+    if key == "sghtmltopdf":
+        return [program, str(case.path), "-o", str(output)]
+    if key == "html2pdf":
+        return [program, str(case.path), str(output)]
+    if key == "pdfpecker":
+        return [program, "convert", str(case.path), "-o", str(output)]
+    raise ValueError(f"Unknown CLI engine: {key}")

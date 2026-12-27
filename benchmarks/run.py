@@ -61,6 +61,15 @@ def grade(pdf, case):
         }
 
 
+def validation(pdf, case):
+    if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
+        return {"passes": False, "error": "Output is not a complete PDF"}
+    try:
+        return grade(pdf, case)
+    except (ValueError, RuntimeError) as error:
+        return {"passes": False, "error": str(error)}
+
+
 def cpu_seconds(process):
     times = process.cpu_times()
     return times.user + times.system

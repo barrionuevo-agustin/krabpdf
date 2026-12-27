@@ -20,4 +20,4 @@ python -m pip install pymupdf pillow zxing-cpp
 python tests/mipyme/compare.py C:/ruta/fixtures
 ```
 
-La comparación verifica medidas de página, la posición de la marca de calibración, los ítems de cada página, las etiquetas de copia, los totales y el contenido del QR. Los casos estáticos comprueban marcadores de contenido por página, el pie clínico repetido y la presencia, posición y tamaño de los logos sintéticos. Pasá `--case dispatch-calibrated` para comprobar un solo caso.
+La comparación verifica medidas de página, la posición de la marca de calibración, los ítems de cada página, las etiquetas de copia, los totales y el contenido del QR. También mide la separación entre el borde de la última fila de la factura y la línea superior del pie. Los casos estáticos comprueban marcadores de contenido por página, el pie clínico repetido y la presencia, posición y tamaño de los logos sintéticos. Pasá `--case invoice-long` para comprobar solo la factura larga.

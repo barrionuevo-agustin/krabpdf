@@ -50,6 +50,30 @@ def printed_amounts(text):
     return Counter(re.sub(r"\s+", "", amount) for amount in AMOUNTS.findall(text))
 
 
+def invoice_footer_clearance(page):
+    """Measure from the last item cell's bottom edge to the footer divider."""
+    last_item = max((word for word in page.get_text("words") if ROWS.fullmatch(word[4])),
+                    key=lambda word: word[3], default=None)
+    if last_item is None:
+        return None
+
+    left, top, _, bottom = last_item[:4]
+    dividers, cell_edges = [], []
+    for path in page.get_drawings():
+        rect = path["rect"]
+        half_stroke = (path["width"] or 0) / 2
+        if (rect.width >= page.rect.width * .9 and rect.height < 3
+                and page.rect.height * .75 < rect.y0 < page.rect.height * .95):
+            dividers.append(rect.y0 - half_stroke)
+        # Chromium draws each border separately. KrabPdf draws a rectangle around the cell.
+        if (rect.x0 <= left <= rect.x1 + 12 and rect.y0 <= top <= bottom <= rect.y1
+                and 0 < rect.height < page.rect.height / 2):
+            cell_edges.append(rect.y1 + half_stroke)
+    if not dividers or not cell_edges:
+        return None
+    return max(dividers) - max(cell_edges)
+
+
 def compare_static(name, expected, actual):
     errors = []
     page_text = [[" ".join(page.get_text().split()).casefold() for page in document]
@@ -130,6 +154,17 @@ def compare(name, expected, actual):
         errors.append(f"page row assignments differ on pages {split_differences}")
     if label_differences:
         errors.append(f"copy labels, totals or CAE differ on pages {label_differences}")
+
+    for index, (reference, printed) in enumerate(zip(expected, actual), start=1):
+        reference_clearance = invoice_footer_clearance(reference)
+        clearance = invoice_footer_clearance(printed)
+        if reference_clearance is None or clearance is None:
+            errors.append(f"could not measure the last item and footer on page {index}")
+        elif reference_clearance < 0:
+            errors.append(f"reference table overlaps the footer on page {index}")
+        elif clearance < 0:
+            errors.append(f"table crosses the footer by {-clearance:.1f} pt on page {index}")
+
     qr_failures = [index for index, page in enumerate(actual, start=1) if QR_TEXT not in decode_codes(page)]
     if qr_failures:
         errors.append(f"QR could not be decoded on pages {qr_failures}")

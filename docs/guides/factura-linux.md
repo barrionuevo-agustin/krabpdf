@@ -7,6 +7,26 @@ description: Comparación por separado del CSS base reutilizado y el escritor PD
 
 Con cuatro solicitudes simultáneas, el escritor compartido elevó el rendimiento de la factura de **1,69 a 2,67 PDF/s** y redujo el tamaño de **527.178 a 92.311 bytes**. Con ambos cambios activos, la factura alcanzó **2,59 PDF/s** y usó **29,3 % menos CPU por PDF** que el control.
 
+<link rel="stylesheet" href="/krabpdf/example/factura-pie.css">
+<h2 id="correccion-del-pie-de-factura">Corrección del pie de factura</h2>
+
+En la factura sintética de Mipyme, los importes que debían ir en una sola línea se partían al imprimir. La tabla invadía el pie en **8 de 10 páginas**. Con la corrección de `white-space: nowrap`, las diez páginas quedaron libres de solapamiento.
+
+<div class="invoice-print-comparison">
+  <figure>
+    <figcaption>Antes · invasión de hasta 79,5 pt</figcaption>
+    <img src="/krabpdf/example/factura-pie-antes.webp" width="1012" height="521" alt="La tabla de la primera página atraviesa la línea del pie y se superpone con el QR." decoding="async">
+    <a href="/krabpdf/example/factura-larga-antes.pdf" download>Descargar PDF anterior</a>
+  </figure>
+  <figure>
+    <figcaption>Después · separación mínima de 50,25 pt</figcaption>
+    <img src="/krabpdf/example/factura-pie-despues.webp" width="1012" height="521" alt="Las últimas filas terminan sobre la línea del pie y el QR queda separado de la tabla." decoding="async">
+    <a href="/krabpdf/example/factura-larga-despues.pdf" download>Descargar PDF corregido</a>
+  </figure>
+</div>
+
+Los recortes muestran la primera página a la misma escala. La corrección conservó las diez páginas, los 65 ítems en cada copia y diez QR legibles. La referencia de Mipyme tiene una separación mínima de 71,25 pt. Los PDF se generaron con el mismo HTML de Razor y datos sintéticos.
+
 ## Cambios medidos
 
 - **CSS base reutilizado.** Cada hilo conserva la hoja de estilos base de Blitz ya analizada. El HTML, el JavaScript, las reglas de autor y el estado del documento siguen siendo propios de cada conversión.
@@ -70,6 +90,6 @@ El CSS reutilizado generó los mismos **527.178 bytes** que el control. Con el e
 
 Los 15 casos sintéticos de las plantillas Razor se ejecutaron en Windows y Linux con ambos cambios. En cada entorno, frente al KrabPdf anterior, trece PDF quedaron idénticos byte a byte y las dos facturas conservaron texto, enlaces y píxeles. En Windows pasaron además los chequeos de las referencias de impresión de Mipyme para facturas, recibos, remitos calibrados, presupuestos, órdenes de compra y pago y documentos clínicos. La CI validó las interfaces y el NuGet instalado en Windows y Ubuntu. [Cobertura sintética](https://github.com/barrionuevo-agustin/krabpdf/blob/master/docs/mipyme-results.md) · [Verificación de CI](https://github.com/barrionuevo-agustin/krabpdf/actions/runs/52131751377)
 
-La igualdad de píxeles compara las variantes de KrabPdf. En la referencia de Chromium, la fila 14 de la factura sintética en la primera página empieza unos 129 pt más arriba que en KrabPdf. En el control y en el optimizado, las últimas filas alcanzan la franja del pie. Ambas versiones de KrabPdf conservan los ítems por página, los importes y los QR, y esa diferencia de composición frente a Chromium sigue pendiente.
+La igualdad de píxeles compara las variantes de KrabPdf de esta corrida. En la referencia de Chromium, la fila 14 de la factura sintética en la primera página empieza unos 129 pt más arriba que en las variantes medidas. Las últimas filas alcanzaban la franja del pie en esa corrida. La corrección posterior de `white-space: nowrap` separó la tabla del pie y conservó la paginación y los QR. [Verificación de la corrección](https://github.com/barrionuevo-agustin/krabpdf/blob/master/docs/mipyme-results.md)
 
 La factura usa Arial. Con el catálogo inicial del contenedor, el motor eligió DejaVu Sans y la factura de control ocupó doce páginas. Con Arial instalada, el mismo HTML volvió a ocupar diez. El entorno de despliegue necesita las fuentes de impresión para reproducir los cortes de página. El HTML privado y las fuentes de ese contenedor quedaron en el equipo de prueba.

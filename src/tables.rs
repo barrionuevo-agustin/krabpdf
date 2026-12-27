@@ -213,3 +213,46 @@ fn distribute_columns(minimum: &[f32], preferred: &[f32], available: f32) -> Vec
         .map(|width| width * available / max)
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use fulgur::units::F32Units;
+
+    #[test]
+    fn narrow_table_cells_respect_nowrap_and_explicit_breaks() {
+        let html = r#"<!doctype html>
+            <style>
+                table { table-layout: fixed; width: 48px; }
+                td { width: 48px; font: 16px Arial, sans-serif; }
+                .nowrap { white-space: nowrap; }
+            </style>
+            <table>
+                <tr><td id="wrapped">USD 100.00</td></tr>
+                <tr><td id="amount" class="nowrap">USD 100.00</td></tr>
+                <tr><td id="explicit" class="nowrap">USD<br>100.00</td></tr>
+            </table>"#;
+        let doc = fulgur::blitz_adapter::parse_and_layout(
+            html,
+            300.0_f32.as_px(),
+            400.0_f32.as_px(),
+            &[],
+            true,
+        );
+        let line_count = |selector| {
+            let id = doc.query_selector(selector).unwrap().unwrap();
+            doc.get_node(id)
+                .unwrap()
+                .element_data()
+                .unwrap()
+                .inline_layout_data
+                .as_ref()
+                .unwrap()
+                .layout
+                .lines()
+                .count()
+        };
+        assert_eq!(line_count("#wrapped"), 2);
+        assert_eq!(line_count("#amount"), 1);
+        assert_eq!(line_count("#explicit"), 2);
+    }
+}

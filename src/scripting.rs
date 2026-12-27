@@ -91,13 +91,12 @@ pub fn prepare<'a>(
         .expect("script runtime releases the document")
         .into_inner();
     require_selector(&document.dom, options.ready_selector.as_deref())?;
-    document.resolve_layout()?;
     let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
     settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(
         &document.dom,
     ));
     // Independent sheets cannot re-evaluate document-wide CSS page counters or anchor targets.
-    let sheets = if options.footer.is_none()
+    let can_use_sheets = options.footer.is_none()
         && settings.margin_boxes.is_empty()
         && settings.running_mappings.is_empty()
         && settings.counter_mappings.is_empty()
@@ -105,8 +104,15 @@ pub fn prepare<'a>(
         && settings
             .page_settings
             .iter()
-            .all(|rule| rule.page_selector.is_none())
-    {
+            .all(|rule| rule.page_selector.is_none());
+    if can_use_sheets || !document.measured_tables.is_empty() {
+        document.resolve_layout()?;
+    } else if document.dirty {
+        // Fulgur will lay out this ordinary-flow document after serialization.
+        // Keep the post-script limits even though we can skip the layout here.
+        document.check_layout_input()?;
+    }
+    let sheets = if can_use_sheets {
         PageSheets::find(&document.dom, width, height)
     } else {
         None
@@ -250,10 +256,15 @@ struct ScriptDocument {
 }
 
 impl ScriptDocument {
+    fn check_layout_input(&self) -> Result<(), RenderError> {
+        self.budget.check()?;
+        document::inspect_subtree(&self.dom, self.dom.root_node().id)?;
+        Ok(())
+    }
+
     fn resolve_layout(&mut self) -> Result<(), RenderError> {
         if self.dirty {
-            self.budget.check()?;
-            document::inspect_subtree(&self.dom, self.dom.root_node().id)?;
+            self.check_layout_input()?;
             blitz_adapter::resolve(&mut self.dom);
             blitz_adapter::relayout_position_fixed(&mut self.dom, self.width, self.height);
             self.dirty = false;

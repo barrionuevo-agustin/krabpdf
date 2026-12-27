@@ -9,7 +9,11 @@ repository = "https://github.com/barrionuevo-agustin/krabpdf"
 
 [workspace]
 members = ["native", "server"]
+exclude = ["vendor/fontique"]
 resolver = "3"
+
+[patch.crates-io]
+fontique = { path = "vendor/fontique" }
 
 [dependencies]
 blitz-dom = "=0.2.4"

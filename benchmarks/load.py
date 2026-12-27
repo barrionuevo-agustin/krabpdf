@@ -17,6 +17,7 @@ import subprocess
 from threading import Barrier
 import time
 
+import psutil
 import websocket
 
 from cases import load_cases
@@ -24,13 +25,13 @@ from measure import (
     Sampling, chrome_browser, chrome_tab, memory_tree, new_chrome_tab,
     rest_connection, rest_payload, rest_server,
 )
-from run import MIB, ROOT, SEED, grade, host_info, scratch_dir
+from run import MIB, ROOT, SEED, cpu_seconds, grade, host_info, scratch_dir
 
 
 @contextmanager
 def resident_clients(engine, program, count, html, workdir):
     with ExitStack() as stack:
-        if engine == "krabpdf_rest":
+        if engine.startswith("krabpdf_"):
             pid, port = stack.enter_context(rest_server(program, count))
             payload = rest_payload(html)
             calls = [partial(stack.enter_context(rest_connection(port)), payload) for _ in range(count)]
@@ -55,10 +56,13 @@ def percentile(sorted_samples, p):
     return sorted_samples[math.ceil(p * len(sorted_samples)) - 1]
 
 
-def trial(pid, calls, case, seconds, warmups):
+def trial(pid, calls, case, seconds, warmups, single_process=False):
     timings = {}
+    process = psutil.Process(pid) if single_process else None
 
     def start_window():
+        if process:
+            timings["cpu_start"] = cpu_seconds(process)
         timings["start"] = time.perf_counter()
         timings["deadline"] = timings["start"] + seconds
 
@@ -94,6 +98,7 @@ def trial(pid, calls, case, seconds, warmups):
     idle_rss = memory_tree(pid)
     with Sampling(pid) as sampler, ThreadPoolExecutor(max_workers=len(calls)) as pool:
         clients = list(pool.map(drive, calls))
+    cpu = cpu_seconds(process) - timings["cpu_start"] if process else None
     high_water = linux_high_water(pid)
     window = max(finished for _, _, _, finished in clients) - timings["start"]
     documents = {}
@@ -125,6 +130,9 @@ def trial(pid, calls, case, seconds, warmups):
         "idle_tree_rss_mib": round(idle_rss / MIB, 2),
         "peak_tree_rss_mib": round(sampler.peak / MIB, 2),
         "root_vmhwm_mib": high_water,
+        "server_cpu_seconds": round(cpu, 3) if cpu is not None else None,
+        "server_cpu_cores": round(cpu / window, 3) if cpu is not None else None,
+        "server_cpu_ms_per_pdf": round(1000 * cpu / len(valid), 3) if cpu is not None and valid else None,
     }
 
 
@@ -137,6 +145,8 @@ def summarize(trials):
         "pdfs_per_second": median("pdfs_per_second"),
         "p50_ms": median("p50_ms"),
         "p95_ms": median("p95_ms"),
+        "server_cpu_cores": median("server_cpu_cores"),
+        "server_cpu_ms_per_pdf": median("server_cpu_ms_per_pdf"),
         "peak_tree_rss_mib": max(item["peak_tree_rss_mib"] for item in trials),
         "root_vmhwm_mib": max((item["root_vmhwm_mib"] for item in trials if item["root_vmhwm_mib"] is not None), default=None),
         "valid_pdfs": sum(item["valid_pdfs"] for item in trials),
@@ -148,6 +158,8 @@ def summarize(trials):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server", type=lambda path: str(Path(path).resolve()), required=True)
+    parser.add_argument("--baseline-server", type=lambda path: str(Path(path).resolve()))
+    parser.add_argument("--baseline-version", default="0.1.0-alpha.1")
     parser.add_argument("--chrome", type=lambda path: str(Path(path).resolve()))
     parser.add_argument("--krab-version", default="0.1.0-alpha.1")
     parser.add_argument("--concurrency", nargs="+", type=int, default=[1, 2, 4, 8])
@@ -168,6 +180,9 @@ def main():
     content = {case.key: case.path.read_text(encoding="utf-8") for case in cases}
     programs = {"krabpdf_rest": args.server}
     versions = {"krabpdf_rest": args.krab_version}
+    if args.baseline_server:
+        programs["krabpdf_before"] = args.baseline_server
+        versions["krabpdf_before"] = args.baseline_version
     if args.chrome:
         programs["chrome_current"] = args.chrome
         versions["chrome_current"] = subprocess.check_output([args.chrome, "--version"], text=True, timeout=15).strip()
@@ -179,7 +194,7 @@ def main():
         rng.shuffle(order)
         for engine, case, count in order:
             with resident_clients(engine, programs[engine], count, content[case.key], workdir) as (pid, clients):
-                result = trial(pid, clients, case, args.seconds, args.warmups)
+                result = trial(pid, clients, case, args.seconds, args.warmups, single_process=engine.startswith("krabpdf_"))
             measurements[engine, case.key, count].append(result)
             print(f"{turn + 1}/{args.trials} {engine}/{case.key}/{count}: "
                   f"{result['pdfs_per_second']} PDF/s, {result['peak_tree_rss_mib']} MiB, "
@@ -188,6 +203,7 @@ def main():
     report = {
         "schema": 1,
         "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
+        "github_actions_head_sha": os.environ.get("GITHUB_SHA"),
         "run_utc": started,
         "environment": host_info(),
         "seconds_per_trial": args.seconds,

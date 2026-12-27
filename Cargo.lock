@@ -849,8 +849,6 @@ dependencies = [
 [[package]]
 name = "fontique"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff3336bc0b87fe42305047263fa60d2eabd650d29cbe62fdeb2a66c7a0a595f9"
 dependencies = [
  "bytemuck",
  "hashbrown 0.15.5",

@@ -1,0 +1,62 @@
+name: Linux optimization before and after
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LANG: C.UTF-8
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install fonts and benchmark dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fontconfig fonts-liberation linux-tools-generic
+          python -m pip install -r benchmarks/requirements.txt
+      - name: Build and verify the optimized server and CLI
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          cargo +1.101.0 test --locked --release --workspace
+          cargo +1.101.0 build --locked --release --workspace
+      - name: Prepare the unmodified Linux release
+        run: |
+          work="$RUNNER_TEMP/krab-before"
+          mkdir -p "$work"
+          curl --fail --location --retry 3 \
+            "https://github.com/${{ github.repository }}/releases/download/v0.1.0-alpha.1/krabpdf-linux-x64.tar.gz" \
+            --output "$work/server.tar.gz"
+          printf '%s  %s\n' '3096d4e613c82efeb872659e1e1042ae88115bc0451060d03b263e5e22ec8ee5' "$work/server.tar.gz" | sha256sum --check
+          tar -xzf "$work/server.tar.gz" -C "$work"
+          chmod +x "$work/krabpdf" "$work/krabpdf-server"
+      - name: Verify the output and run the paired load benchmark
+        run: |
+          work="$RUNNER_TEMP/krab-before"
+          python benchmarks/compare_outputs.py \
+            --before "$work/krabpdf" --after target/release/krabpdf \
+            --work "$work/compare" --output optimization-output/pdf-equivalence.json
+          python benchmarks/load.py \
+            --baseline-server "$work/krabpdf-server" --server target/release/krabpdf-server \
+            --krab-version "$GITHUB_SHA" --work "$work/load" --output optimization-output/linux-optimization-x64.json
+      - name: Sample the optimized server at four and eight simultaneous requests
+        run: |
+          perf_path="$(find /usr/lib -maxdepth 4 -type f -name perf | sort -V | tail -n 1)"
+          test -x "$perf_path"
+          python benchmarks/profile_linux.py --server target/release/krabpdf-server \
+            --perf "$perf_path" --concurrency 4 8 \
+            --work "$RUNNER_TEMP/krab-profile-after" --output optimization-output/profile-after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-optimization-results
+          path: optimization-output/
+          if-no-files-found: warn

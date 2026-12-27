@@ -7,3 +7,5 @@
 !native/**
 !server/
 !server/**
+!vendor/
+!vendor/**

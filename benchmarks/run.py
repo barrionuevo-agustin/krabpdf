@@ -1,4 +1,4 @@
-"""Reproduce the Windows x64 HTML-to-PDF benchmark and write JSON measurements."""
+"""Repeat the serial HTML-to-PDF benchmark and write JSON measurements."""
 
 import argparse
 from collections import Counter
@@ -194,7 +194,7 @@ def host_info():
         import winreg
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
             cpu = winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
-    return {
+    info = {
         "os": platform.platform(),
         "windows_edition": platform.win32_edition() if os.name == "nt" else None,
         "architecture": platform.machine(),
@@ -203,6 +203,16 @@ def host_info():
         "logical_cores": psutil.cpu_count(),
         "ram_gib": round(psutil.virtual_memory().total / 1024 ** 3, 1),
     }
+    if platform.system() == "Linux":
+        info["distribution"] = platform.freedesktop_os_release().get("PRETTY_NAME")
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                info["cpu"] = line.partition(":")[2].strip()
+                break
+        info["available_logical_cores"] = len(os.sched_getaffinity(0))
+        quota = Path("/sys/fs/cgroup/cpu.max")
+        info["cpu_quota"] = quota.read_text().strip() if quota.is_file() else None
+    return info
 
 
 def main():
@@ -226,6 +236,7 @@ def main():
     report = {
         "schema": 1,
         "run_utc": datetime.now(timezone.utc).isoformat(),
+        "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
         "environment": host_info(),
         "engine_versions": identify(programs, args.krab_version),
         "dotnet_sdk_on_path": subprocess.check_output([args.dotnet_host, "--version"], text=True, **PROCESS_OPTIONS).strip(),

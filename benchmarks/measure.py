@@ -8,9 +8,10 @@ import os
 from queue import Empty, Queue
 import socket
 import subprocess
+import sys
 from threading import Event, Thread
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import psutil
 import websocket
@@ -118,7 +119,11 @@ def wait_for(process, probe):
 
 
 def browser_args(profile):
-    return ["--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={profile}"]
+    args = ["--disable-gpu", f"--user-data-dir={profile}"]
+    if sys.platform == "linux":
+        # The benchmark runs trusted fixtures on an isolated GitHub-hosted runner.
+        args.append("--no-sandbox")
+    return args
 
 
 class DevTools:
@@ -155,23 +160,40 @@ class DevTools:
 
 
 @contextmanager
-def chrome_session(program, profile):
+def chrome_browser(program, profile):
     port = local_port()
-    args = [program, "--disable-gpu", f"--user-data-dir={profile}", f"--remote-debugging-port={port}", "about:blank"]
-
-    def page_url():
-        with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=1) as response:
-            return next((item["webSocketDebuggerUrl"] for item in json.load(response) if item["type"] == "page"), None)
+    args = [program, *browser_args(profile), f"--remote-debugging-port={port}", "about:blank"]
 
     with worker(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as process:
-        url = wait_for(process, page_url)
-        connection = websocket.create_connection(url, timeout=TIMEOUT_SECONDS, suppress_origin=True)
-        try:
-            cdp = DevTools(connection)
-            cdp.frame = cdp.call("Page.getFrameTree")["frameTree"]["frame"]["id"]
-            yield process.pid, cdp.render
-        finally:
-            connection.close()
+        def first_page():
+            with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=1) as response:
+                return next((item["webSocketDebuggerUrl"] for item in json.load(response) if item["type"] == "page"), None)
+
+        yield process.pid, port, wait_for(process, first_page)
+
+
+def new_chrome_tab(port):
+    endpoint = Request(f"http://127.0.0.1:{port}/json/new?about:blank", method="PUT")
+    with urlopen(endpoint, timeout=5) as response:
+        return json.load(response)["webSocketDebuggerUrl"]
+
+
+@contextmanager
+def chrome_tab(url):
+    connection = websocket.create_connection(url, timeout=TIMEOUT_SECONDS, suppress_origin=True)
+    try:
+        cdp = DevTools(connection)
+        cdp.frame = cdp.call("Page.getFrameTree")["frameTree"]["frame"]["id"]
+        yield cdp.render
+    finally:
+        connection.close()
+
+
+@contextmanager
+def chrome_session(program, profile):
+    with chrome_browser(program, profile) as (pid, _, page):
+        with chrome_tab(page) as render:
+            yield pid, render
 
 
 def local_port():
@@ -181,32 +203,45 @@ def local_port():
 
 
 @contextmanager
-def server_session(program):
+def rest_server(program, workers):
     port = local_port()
-    env = {**os.environ, "KRABPDF_LISTEN": f"127.0.0.1:{port}", "KRABPDF_WORKERS": "1"}
+    env = {**os.environ, "KRABPDF_LISTEN": f"127.0.0.1:{port}", "KRABPDF_WORKERS": str(workers)}
     with worker([program], env=env, stdout=subprocess.DEVNULL) as process:
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=TIMEOUT_SECONDS)
-
         def healthy():
-            connection.request("GET", "/healthz")
-            with connection.getresponse() as response:
-                response.read()
+            with urlopen(f"http://127.0.0.1:{port}/healthz", timeout=1) as response:
                 return response.status == 204
 
-        def render(html):
-            body = json.dumps({"html": html}, ensure_ascii=False).encode("utf-8")
-            connection.request("POST", "/v1/render", body, {"Content-Type": "application/json"})
-            with connection.getresponse() as response:
-                pdf = response.read()
-                if response.status != 200:
-                    raise RuntimeError(f"REST render failed: {response.status} {pdf[:200]!r}")
-                return pdf
+        wait_for(process, healthy)
+        yield process.pid, port
 
-        try:
-            wait_for(process, healthy)
-            yield process.pid, render
-        finally:
-            connection.close()
+
+@contextmanager
+def rest_connection(port):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=TIMEOUT_SECONDS)
+
+    def request(body):
+        connection.request("POST", "/v1/render", body, {"Content-Type": "application/json"})
+        with connection.getresponse() as response:
+            pdf = response.read()
+            if response.status != 200 or response.getheader("Content-Type") != "application/pdf":
+                raise RuntimeError(f"REST render failed: {response.status} {pdf[:200]!r}")
+            return pdf
+
+    try:
+        yield request
+    finally:
+        connection.close()
+
+
+def rest_payload(html):
+    return json.dumps({"html": html}, ensure_ascii=False).encode("utf-8")
+
+
+@contextmanager
+def server_session(program):
+    with rest_server(program, 1) as (pid, port):
+        with rest_connection(port) as request:
+            yield pid, lambda html: request(rest_payload(html))
 
 
 @contextmanager
@@ -246,7 +281,7 @@ def cli_command(key, program, case, output, profile):
     if key == "krabpdf":
         return [program, "render", str(case.path), str(output)]
     if key.startswith("chrome"):
-        return [program, *browser_args(profile), f"--print-to-pdf={output}", case.path.as_uri()]
+        return [program, *browser_args(profile), "--no-pdf-header-footer", f"--print-to-pdf={output}", case.path.as_uri()]
     if key == "weasyprint":
         return [program, "--quiet", str(case.path), str(output)]
     # wkhtmltopdf uses command-line geometry rather than CSS @page for this run.

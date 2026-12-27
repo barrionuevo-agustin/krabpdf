@@ -9,11 +9,18 @@ repository = "https://github.com/barrionuevo-agustin/krabpdf"
 
 [workspace]
 members = ["native", "server"]
-exclude = ["vendor/fontique"]
+exclude = ["vendor/blitz-dom", "vendor/fontique", "vendor/fulgur-blitz"]
 resolver = "3"
 
 [patch.crates-io]
+blitz-dom = { path = "vendor/blitz-dom" }
 fontique = { path = "vendor/fontique" }
+fulgur-blitz = { path = "vendor/fulgur-blitz" }
+
+[features]
+default = ["cached-default-stylesheet", "single-sheet-writer"]
+cached-default-stylesheet = ["blitz-dom/cached-default-stylesheet"]
+single-sheet-writer = []
 
 [dependencies]
 blitz-dom = "=0.2.4"

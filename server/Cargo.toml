@@ -6,9 +6,14 @@ rust-version = "1.101"
 license = "MIT"
 publish = false
 
+[features]
+default = ["cached-default-stylesheet", "single-sheet-writer"]
+cached-default-stylesheet = ["krabpdf/cached-default-stylesheet"]
+single-sheet-writer = ["krabpdf/single-sheet-writer"]
+
 [dependencies]
 axum = { version = "0.8", features = ["http2"] }
-krabpdf = { path = ".." }
+krabpdf = { path = "..", default-features = false }
 prost = "0.14"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync"] }

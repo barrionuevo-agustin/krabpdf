@@ -1,6 +1,9 @@
 """Public, deterministic HTML inputs for the benchmark."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
 
@@ -18,12 +21,18 @@ class Case:
     rows: int = 0
     qr: str = ""
     margin_mm: int = 0
+    options_path: Path | None = None
+
+    def options(self):
+        return json.loads(self.options_path.read_text(encoding="utf-8-sig")) if self.options_path else None
 
     def expected_ids(self):
         if self.key == "report":
             return {f"AL-{index:03d}" for index in range(1, self.rows + 1)}
         if self.key == "ledger":
             return {f"MOV-{index:04d}" for index in range(1, self.rows + 1)}
+        if self.key == "invoice":
+            return {f"ART-{index:03d}" for index in range(1, 66)}
         return set()
 
 
@@ -73,11 +82,11 @@ tfoot td { font-weight: bold; border-top: 1pt solid #972b1d; }
 </style><body>""" + "".join(sections) + "</body></html>"
 
 
-def load_cases(root, workdir):
+def load_cases(root, workdir, invoice=None):
     examples = root / "site" / "public" / "example"
     ledger_path = workdir / "ledger.html"
     ledger_path.write_bytes(ledger().encode("utf-8"))
-    return [
+    cases = [
         Case("dispatch", "Remito estático", examples / "remito.html", 1, 148, 210,
              ("Remito R-0008", "REF-024", "REF-012", "REF-004")),
         Case("report", "Informe con JavaScript", examples / "informe.html", 3, 210, 297,
@@ -86,3 +95,11 @@ def load_cases(root, workdir):
         Case("ledger", "Libro estático de 280 filas", ledger_path, 8, 210, 297,
              ("Libro de movimientos", "Lote 8 de 8", "Subtotal del lote"), r"MOV-\d{4}", 280, margin_mm=12),
     ]
+    if invoice is not None:
+        cases.append(Case(
+            "invoice", "Factura A de Mipyme · 65 ítems · datos sintéticos",
+            invoice.resolve(), 10, 210, 297, ("ORIGINAL", "DUPLICADO", "CAE"),
+            r"ART-\d{3}", 130, "https://example.com/krabpdf/test-invoice",
+            options_path=invoice.resolve().with_suffix(".options.json"),
+        ))
+    return cases

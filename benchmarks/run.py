@@ -70,12 +70,21 @@ def grade(pdf, case):
             for page in document
             for actual, mm in ((page.rect.width, case.width_mm), (page.rect.height, case.height_mm))
         )
-        missing = [marker for marker in case.markers if marker not in text]
+        missing = [marker for marker in case.markers if marker.casefold() not in text.casefold()]
         row_text = pages[1] if case.key == "report" and len(pages) > 1 else text
         ids = re.findall(case.row_pattern, row_text) if case.row_pattern else []
         rows_match = len(ids) == case.rows and set(ids) == case.expected_ids()
         if case.key == "ledger":
             rows_match &= all(len(re.findall(case.row_pattern, page)) == 35 for page in pages)
+        if case.key == "invoice":
+            midpoint = case.pages // 2
+            expected = sorted(case.expected_ids())
+            for start, label in ((0, "ORIGINAL"), (midpoint, "DUPLICADO")):
+                copy = pages[start:start + midpoint]
+                rows_match &= sorted(re.findall(case.row_pattern, " ".join(copy))) == expected
+                missing.extend(f"{label} page {number}" for number, page in enumerate(copy, 1)
+                               if label.casefold() not in page.casefold()
+                               or not re.search(rf"Pág\.\s*{number}\s*/\s*{midpoint}\b", page))
         if case.key == "report":
             missing.extend(f"page counter {index} / 3" for index, page in enumerate(pages, 1)
                            if f"{index} / 3" not in page)
@@ -85,9 +94,12 @@ def grade(pdf, case):
         if case.qr:
             qr_match = False
             if len(document) == case.pages:
-                pixmap = document[-1].get_pixmap(dpi=144)
-                image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
-                qr_match = any(code.text == case.qr for code in zxingcpp.read_barcodes(image))
+                pages_to_check = document if case.key == "invoice" else (document[-1],)
+                qr_match = True
+                for page in pages_to_check:
+                    pixmap = page.get_pixmap(dpi=150 if case.key == "invoice" else 144)
+                    image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+                    qr_match &= any(code.text == case.qr for code in zxingcpp.read_barcodes(image))
         return {
             "pages": len(document), "size_matches": sizes_match, "matching_rows": len(set(ids) & case.expected_ids()),
             "missing_markers": missing, "qr_matches": qr_match,

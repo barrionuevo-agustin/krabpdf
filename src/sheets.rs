@@ -1,6 +1,7 @@
 use blitz_dom::{BaseDocument, Node, NodeData};
 use blitz_html::HtmlDocument;
 use fulgur::Engine;
+#[cfg(not(feature = "single-sheet-writer"))]
 use lopdf::{Document, Object, dictionary};
 use style::{
     properties::longhands::position::computed_value::T as Position,
@@ -75,12 +76,50 @@ impl PageSheets {
     }
 
     pub fn render(self, engine: &Engine, budget: &RenderBudget) -> Result<Vec<u8>, RenderError> {
+        #[cfg(feature = "single-sheet-writer")]
+        {
+            let Some(mut writer) = engine.sheet_pdf_writer() else {
+                return Ok(engine.render(&self.full_html)?);
+            };
+            for keep in &self.ids {
+                budget.check()?;
+                let html = self.sheet_html(*keep)?;
+                if !writer.append(&html)? {
+                    // A box that overflows the sheet still needs the ordinary fragmenter.
+                    budget.check()?;
+                    drop(writer);
+                    return Ok(engine.render(&self.full_html)?);
+                }
+            }
+            budget.check()?;
+            let pdf = writer.finish()?;
+            if pdf.len() > MAX_COLLECTED_PDF_BYTES {
+                return Err(RenderError::Limit(
+                    "generated PDF exceeds the sheet assembly limit",
+                ));
+            }
+            Ok(pdf)
+        }
+        #[cfg(not(feature = "single-sheet-writer"))]
+        self.render_individual_pdfs(engine, budget)
+    }
+
+    fn sheet_html(&self, keep: usize) -> Result<String, std::io::Error> {
+        let hidden: Vec<_> = self.ids.iter().copied().filter(|id| *id != keep).collect();
+        document::serialize_document(&self.dom, &hidden)
+    }
+
+    #[cfg(not(feature = "single-sheet-writer"))]
+    fn render_individual_pdfs(
+        &self,
+        engine: &Engine,
+        budget: &RenderBudget,
+    ) -> Result<Vec<u8>, RenderError> {
         let mut assembler = PdfAssembler::new();
         let mut total_bytes = 0;
         for keep in &self.ids {
             budget.check()?;
-            let hidden: Vec<_> = self.ids.iter().copied().filter(|id| id != keep).collect();
-            let html = document::serialize_document(&self.dom, &hidden)?;
+            let html = self.sheet_html(*keep)?;
             let pdf = engine.render(&html)?;
             total_bytes += pdf.len();
             if total_bytes > MAX_COLLECTED_PDF_BYTES {
@@ -130,12 +169,14 @@ fn flow_children(dom: &BaseDocument, parent: &Node) -> Option<Vec<usize>> {
     Some(ids)
 }
 
+#[cfg(not(feature = "single-sheet-writer"))]
 struct PdfAssembler {
     document: Document,
     pages_root: lopdf::ObjectId,
     parts: Vec<Object>,
 }
 
+#[cfg(not(feature = "single-sheet-writer"))]
 impl PdfAssembler {
     fn new() -> Self {
         let mut document = Document::with_version("1.7");
@@ -192,7 +233,7 @@ impl PdfAssembler {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use lopdf::Document;
 
     #[test]
     fn measured_sheets_keep_positioned_labels_and_repeat_fixed_content() {

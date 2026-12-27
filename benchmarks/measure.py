@@ -233,8 +233,11 @@ def rest_connection(port):
         connection.close()
 
 
-def rest_payload(html):
-    return json.dumps({"html": html}, ensure_ascii=False).encode("utf-8")
+def rest_payload(html, options=None):
+    request = {"html": html}
+    if options is not None:
+        request["options"] = options
+    return json.dumps(request, ensure_ascii=False).encode("utf-8")
 
 
 @contextmanager

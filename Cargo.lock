@@ -203,8 +203,6 @@ dependencies = [
 [[package]]
 name = "blitz-dom"
 version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c81d0f520bad6798a54cc4360bcabd245dc0aba2ce5917217d1d82ac5ee6bfed"
 dependencies = [
  "accesskit",
  "app_units",
@@ -888,8 +886,6 @@ dependencies = [
 [[package]]
 name = "fulgur-blitz"
 version = "0.45.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f25143e7d0202c75af38e0103a5306b90195a071aa97fa78d46b0be936c2715"
 dependencies = [
  "blitz-dom",
  "blitz-html",

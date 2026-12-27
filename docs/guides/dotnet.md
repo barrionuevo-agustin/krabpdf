@@ -5,7 +5,7 @@ description: Renderizar HTML desde .NET con el motor nativo de KrabPdf.
 
 # NuGet y .NET
 
-El paquete `KrabPdf` requiere .NET 8 o posterior y contiene el motor nativo para Windows x64 y Linux x64 (glibc). Descargá `KrabPdf.0.1.0-alpha.1.nupkg` de la publicación en GitHub y guardalo en una carpeta para usarla como origen NuGet. [Publicaciones de KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases)
+El paquete `KrabPdf` requiere .NET 8 o posterior y contiene el motor nativo para Windows x64 y Linux x64 con glibc 2.35 o posterior. Descargá `KrabPdf.0.1.0-alpha.1.nupkg` de la publicación en GitHub y guardalo en una carpeta para usarla como origen NuGet. [Descargar KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.1)
 
 ```shell
 dotnet add package KrabPdf --version 0.1.0-alpha.1 --source /ruta/al/origen-local

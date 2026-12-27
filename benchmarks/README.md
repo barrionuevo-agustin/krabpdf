@@ -60,3 +60,25 @@ python benchmarks/load.py \
 El proceso se reinicia por ensayo. Cada cliente conserva su conexión REST o pestaña y emite una conversión por vez. La ventana cronometrada empieza después de los calentamientos y termina cuando concluyen las últimas conversiones iniciadas dentro de la ventana. El corredor comprueba la firma y el cierre de cada PDF, y verifica el contenido de cada salida distinta al finalizar. Los resultados incluyen errores, p50, p95, PDF válidos por segundo, RSS pico muestreado y el máximo de RSS (`VmHWM`) del proceso principal cuando Linux lo expone.
 
 [Resultados y método de la corrida en Linux](../docs/guides/rendimiento-linux.md)
+
+## Perfil y comparación pareada
+
+El workflow de perfilado toma muestras de CPU de la release publicada durante la misma carga REST. El workflow de optimización compila el servidor del commit elegido, comprueba los PDF y alterna la release con el binario compilado en el mismo runner. También toma muestras del binario optimizado. [Perfilado en GitHub Actions](https://github.com/barrionuevo-agustin/krabpdf/actions/workflows/profile-linux.yml) · [Benchmark antes y después](https://github.com/barrionuevo-agustin/krabpdf/actions/workflows/benchmark-optimization.yml)
+
+```sh
+gh workflow run profile-linux.yml --ref master
+gh workflow run benchmark-optimization.yml --ref master
+gh run download RUN_ID --pattern 'linux-*'
+```
+
+Para repetir solo la comparación pareada con dos ejecutables en un equipo propio, usá `load.py` con `--baseline-server` y `--server`. El corredor alterna ambas variantes junto con los casos y niveles de concurrencia, verifica los PDF y registra cuántos milisegundos de CPU consumió el servidor por cada PDF válido.
+
+```sh
+python benchmarks/load.py \
+  --baseline-server /ruta/release/krabpdf-server \
+  --server /ruta/optimizado/krabpdf-server \
+  --krab-version "$(git rev-parse HEAD)" \
+  --work /ruta/bench-work --output /ruta/antes-y-despues.json
+```
+
+[Perfil y resultados publicados](../docs/guides/perfil-linux.md)

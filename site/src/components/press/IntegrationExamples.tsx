@@ -54,12 +54,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
       ],
     },
     dotnet: {
-      instructions: text('Guarda KrabPdf.0.1.0-alpha.3.nupkg de la publicación en la carpeta nuget de tu proyecto .NET 8 o posterior.', 'Save KrabPdf.0.1.0-alpha.3.nupkg from the release in the nuget directory of your .NET 8 or later project.'),
+      instructions: text('Ejecuta el comando de instalación en la carpeta de tu proyecto .NET 8 o posterior.', 'Run the install command from your .NET 8 or later project directory.'),
       blocks: [
         {
           title: text('Instalar el paquete NuGet', 'Install the NuGet package'),
           language: 'shell',
-          code: 'dotnet add package KrabPdf --version 0.1.0-alpha.3 --source ./nuget',
+          code: 'dotnet add package KrabPdf --version 0.1.0-alpha.3',
         },
         {
           title: 'Program.cs',

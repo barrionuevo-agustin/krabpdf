@@ -19,8 +19,8 @@ const { title, description, locale, guideId } = Astro.props;
 const copy = sharedCopy[locale];
 const english = locale === 'en';
 const base = homePath(locale);
-const headerLogo = `${import.meta.env.BASE_URL}brand/krabpdf.svg`;
-const footerLogo = `${import.meta.env.BASE_URL}brand/krabpdf-dark.svg`;
+const headerSymbol = `${import.meta.env.BASE_URL}brand/krabpdf-symbol.svg`;
+const footerSymbol = `${import.meta.env.BASE_URL}brand/krabpdf-symbol-dark.svg`;
 const alternateLocale = otherLocale(locale);
 const alternate = guideId ? guidePath(alternateLocale, guideId) : homePath(alternateLocale);
 const sectionPrefix = guideId ? base : '';
@@ -47,7 +47,10 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
     <a class="skip-link" href="#main">{copy.skip}</a>
     <header class="editorial-header" id="top">
       <div class="editorial-wrap editorial-nav-bar">
-        <a class="editorial-brand" href={base}><img src={headerLogo} alt="KrabPdf" width="256" height="64" /></a>
+        <a class="editorial-wordmark editorial-brand" href={base}>
+          <img src={headerSymbol} alt="" width="64" height="64" />
+          <span>KrabPdf</span>
+        </a>
         <nav class="editorial-nav" aria-label={copy.navigation}>
           <a href={`${sectionPrefix}#rendimiento`}>{english ? 'Benchmarks' : 'Rendimiento'}</a>
           <a href={`${sectionPrefix}#specimens`}>{english ? 'Examples' : 'Ejemplos'}</a>
@@ -74,7 +77,10 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
           </nav>
           <a href="#top">{english ? 'Back to top' : 'Volver arriba'} <ArrowUp size={15} aria-hidden="true" /></a>
         </div>
-        <a class="editorial-footer-mark" href={base}><img src={footerLogo} alt="KrabPdf" width="256" height="64" /></a>
+        <a class="editorial-wordmark editorial-footer-mark" href={base}>
+          <img src={footerSymbol} alt="" width="64" height="64" />
+          <span>KrabPdf</span>
+        </a>
       </div>
     </footer>
   </body>

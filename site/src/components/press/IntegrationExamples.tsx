@@ -127,7 +127,7 @@ function ExampleBlock({ title, language, code, locale }: CodeBlock & { locale: L
 }
 
 export default function IntegrationExamples({ locale }: { locale: Locale }) {
-  const [active, setActive] = useState<Integration>('rust');
+  const [active, setActive] = useState<Integration>('cli');
   const text = textFor(locale);
   const example = integrationExamples(locale)[active];
 

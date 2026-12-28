@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
+import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { guidePath, textFor, type Locale } from '../../i18n';
 
@@ -10,6 +9,7 @@ type Measurement = {
   peak_rss_mib: number;
   version?: string;
 };
+type Metric = Exclude<keyof Measurement, 'version'>;
 type SpecimenResults<T> = Record<string, Record<string, T>>;
 type EngineResults<T> = Record<string, SpecimenResults<T>>;
 type BenchmarkReport<T = Measurement> = {
@@ -69,27 +69,24 @@ export function publishBenchmark(report: BenchmarkSource): BenchmarkReport {
 export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport; locale: Locale }) {
   const text = textFor(locale);
   const [document, setDocument] = useState('factura');
-  const [mode, setMode] = useState<Mode>('cold');
+  const [mode, setMode] = useState<Mode>('resident');
   const [workers, setWorkers] = useState('4');
-  const table = useRef<HTMLTableElement>(null);
+  const [metric, setMetric] = useState<Metric>('pdfs_per_second');
+  const metrics = [
+    { key: 'pdfs_per_second', label: 'PDF/s', unit: '' },
+    { key: 'p95_ms', label: 'p95', unit: 'ms' },
+    { key: 'peak_rss_mib', label: text('RAM pico', 'Peak RAM'), unit: 'MiB' },
+  ] as const;
   const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const descending = metric === 'pdfs_per_second';
   const rows = Object.entries(data.results[mode]).flatMap(([engine, documents]) => {
     const measurement = documents[document]?.[workers];
     return measurement ? [{ engine, measurement }] : [];
-  });
-  const maximum = Math.max(1, ...rows.map(({ measurement }) => measurement.pdfs_per_second));
-
-  useEffect(() => {
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo(table.current?.querySelectorAll('[data-bench-bar]') ?? [],
-        { scaleX: .25 }, { scaleX: 1, duration: .35, ease: 'power2.out' });
-    });
-    return () => media.revert();
-  }, [document, mode, workers]);
+  }).sort((a, b) => descending ? b.measurement[metric] - a.measurement[metric] : a.measurement[metric] - b.measurement[metric]);
+  const maximum = Math.max(1, ...rows.map(({ measurement }) => measurement[metric]));
 
   return (
-    <div>
+    <div className="bench-layout">
       <div className="bench-controls">
         <label>{text('Espécimen', 'Specimen')}
           <select value={document} onChange={event => setDocument(event.target.value)}>
@@ -109,36 +106,49 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
           </select>
         </label>
       </div>
-      <div className="bench-overflow" tabIndex={0} role="region" aria-label={text('Resultados del benchmark', 'Benchmark results')}>
-        <table className="bench-table" ref={table} aria-label={data.documents[document][locale]}>
-          <thead><tr>
-            <th scope="col">{text('Motor', 'Engine')}</th>
-            <th scope="col">PDF/s</th>
-            <th scope="col">p95 <small>ms</small></th>
-            <th scope="col">{text('RAM pico', 'Peak RAM')} <small>MiB</small></th>
-          </tr></thead>
-          <tbody>
-            {rows.map(({ engine, measurement }) => (
-              <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
-                <th scope="row">{data.engines[engine]}<small>{measurement.version ?? data.versions[engine]}</small></th>
-                <td>
-                  {numbers.format(measurement.pdfs_per_second)}
-                  <div className="bench-track" aria-hidden="true"><span data-bench-bar style={{ width: `${100 * measurement.pdfs_per_second / maximum}%` }} /></div>
-                </td>
-                <td>{numbers.format(measurement.p95_ms)}</td>
-                <td>{numbers.format(measurement.peak_rss_mib)}</td>
-              </tr>
+      <div className="bench-results">
+        <div className="bench-selection">
+          <div className="bench-metrics" role="group" aria-label={text('Ordenar y graficar por métrica', 'Sort and chart by metric')}>
+            {metrics.map(({ key, label }) => (
+              <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}>{label}</button>
             ))}
-            {rows.length === 0 && <tr><td colSpan={4} className="bench-unavailable">
-              {text('Sin resultados validados para esta selección.', 'No validated results for this selection.')}
-            </td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <div className="benchmark-notes">
-        <a href={`#specimen-tab-${document}`}>{text('Ver en el Specimen Book', 'View in the Specimen Book')} <ArrowUpRight size={15} aria-hidden="true" /></a>
-        <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML')} <ArrowUpRight size={15} aria-hidden="true" /></a>
-        <a href={guidePath(locale, 'rendimiento')}>{text('Metodología y datos', 'Method and data')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+          </div>
+        </div>
+        <div className="bench-overflow" tabIndex={0} role="region" aria-label={text('Resultados del benchmark', 'Benchmark results')}>
+          <table className="bench-table" aria-label={data.documents[document][locale]}>
+            <thead><tr>
+              <th scope="col">{text('Motor', 'Engine')}</th>
+              {metrics.map(({ key, label, unit }) => (
+                <th scope="col" key={key} aria-sort={metric === key ? descending ? 'descending' : 'ascending' : undefined}>
+                  {label} {unit && <small>{unit}</small>}
+                </th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {rows.map(({ engine, measurement }) => (
+                <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
+                  <th scope="row">{data.engines[engine]}<small>{measurement.version ?? data.versions[engine]}</small></th>
+                  {metrics.map(({ key }) => (
+                    <td key={key} data-chart={metric === key ? '' : undefined}>
+                      <div className="bench-figure">
+                        <span>{numbers.format(measurement[key])}</span>
+                        <div className="bench-track" aria-hidden="true"><span style={{ width: metric === key ? `${100 * measurement[key] / maximum}%` : '0%' }} /></div>
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={4} className="bench-unavailable">
+                {text('Sin resultados validados para esta selección.', 'No validated results for this selection.')}
+              </td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="benchmark-notes">
+          <a href={guidePath(locale, 'rendimiento')}>{text('Metodología y datos', 'Method and data')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href={`#specimen-tab-${document}`}>{text('Ver en el Specimen Book', 'View in the Specimen Book')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,34 @@
+---
+import { ArrowDown, Box, LayoutGrid, ShieldCheck, Zap } from 'lucide-react';
+import { textFor, type Locale } from '../../i18n';
+import PressLine from './PressLine';
+
+const { locale } = Astro.props as { locale: Locale };
+const text = textFor(locale);
+const features = [
+  { Icon: Zap, title: text('Velocidad medida', 'Measured speed'), detail: text('Compará throughput, latencia p95 y memoria en los mismos documentos.', 'Compare throughput, p95 latency, and memory on the same documents.') },
+  { Icon: LayoutGrid, title: text('CSS para impresión', 'Print CSS'), detail: text('Usá reglas @page, tablas y gráficos SVG en PDF con texto seleccionable.', 'Use @page rules, tables, and SVG graphics in PDFs with selectable text.') },
+  { Icon: Box, title: text('Sin Chromium', 'No Chromium'), detail: text('Desplegá el motor nativo sin instalar Chromium ni administrar procesos de navegador.', 'Deploy the native engine without installing Chromium or managing browser processes.') },
+  { Icon: ShieldCheck, title: text('Seguridad de memoria', 'Memory safety'), detail: text('El motor aprovecha las garantías de memoria del código seguro de Rust.', 'The engine benefits from the memory guarantees of safe Rust code.') },
+];
+---
+
+<section class="swiss-wrap proof-engine" id="motor" aria-labelledby="engine-title">
+  <header class="swiss-section-heading">
+    <h2 id="engine-title">{text('El motor', 'The engine')}</h2>
+    <p>{text('Composición y paginación en un motor nativo para documentos de impresión.', 'Layout and pagination in a native engine for print documents.')}</p>
+  </header>
+  <div class="proof-feature-list">
+    {features.map(({ Icon, title, detail }) => (
+      <article class="proof-feature">
+        <Icon size={21} strokeWidth={1.5} aria-hidden="true" />
+        <h3>{title}</h3>
+        <p>{detail}</p>
+      </article>
+    ))}
+  </div>
+  <details class="engine-process" id="imprenta">
+    <summary>{text('Ver las etapas del motor', 'See the rendering stages')} <ArrowDown size={16} aria-hidden="true" /></summary>
+    <PressLine client:visible locale={locale} />
+  </details>
+</section>

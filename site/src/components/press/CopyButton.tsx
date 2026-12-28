@@ -7,9 +7,27 @@ interface CopyButtonProps {
   label: string;
   variant?: 'command';
   locale: Locale;
+  onCopied?: () => void;
 }
 
-export default function CopyButton({ value, label, variant, locale }: CopyButtonProps) {
+function copyWithSelection(value: string) {
+  const previous = document.activeElement;
+  const field = document.createElement('textarea');
+  field.value = value;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none;font-size:16px';
+  document.body.append(field);
+  try {
+    field.select();
+    field.setSelectionRange(0, value.length);
+    return document.execCommand('copy');
+  } finally {
+    field.remove();
+    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+  }
+}
+
+export default function CopyButton({ value, label, variant, locale, onCopied }: CopyButtonProps) {
   const text = textFor(locale);
   const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -19,16 +37,22 @@ export default function CopyButton({ value, label, variant, locale }: CopyButton
   }, []);
 
   async function copy() {
-    if (reset.current) clearTimeout(reset.current);
-
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(value);
-      setStatus('copied');
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      } else {
+        // HTTP previews on a local network cannot use the Clipboard API.
+        copied = copyWithSelection(value);
+      }
     } catch {
-      setStatus('error');
+      // The visible command remains selectable if clipboard access is unavailable.
     }
-
+    if (reset.current) clearTimeout(reset.current);
+    setStatus(copied ? 'copied' : 'error');
     reset.current = setTimeout(() => setStatus('idle'), 1800);
+    if (copied) onCopied?.();
   }
 
   const Icon = status === 'copied' ? Check : status === 'error' ? X : Copy;

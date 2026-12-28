@@ -4,7 +4,39 @@ An open-source Rust engine for rendering HTML and CSS to PDF without Chromium. T
 
 [Documentation website](https://barrionuevo-agustin.github.io/krabpdf/) · [GitHub releases](https://github.com/barrionuevo-agustin/krabpdf/releases)
 
-With Rust 1.101 or later, pass a UTF-8 HTML file to the CLI.
+## Quick start
+
+Download and extract the `v0.1.0-alpha.3` archive for your platform. You can run the included CLI without installing Rust.
+
+- [Windows x64 (.zip)](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.3/krabpdf-win-x64.zip)
+- [Linux x64 (.tar.gz, verified on Ubuntu 24.04)](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.3/krabpdf-linux-x64.tar.gz)
+
+In the extracted folder, save this as `hello.html` in UTF-8.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<title>Hello, KrabPdf</title>
+<h1>Hello, KrabPdf</h1>
+```
+
+In PowerShell on Windows, run
+
+```powershell
+.\krabpdf.exe render hello.html hello.pdf
+```
+
+On Linux, run
+
+```sh
+./krabpdf render hello.html hello.pdf
+```
+
+Open `hello.pdf` to see the rendered heading.
+
+## Documentation
+
+To run from a source checkout, use Rust 1.101 or later.
 
 ```shell
 cargo run --locked -- render document.html document.pdf
@@ -14,6 +46,8 @@ cargo run --locked -- render document.html document.pdf
 - [Command-line usage](docs/guides/en/cli.md)
 - [REST and gRPC server](docs/guides/en/server.md)
 - [HTML and CSS compatibility](docs/guides/en/compatibility.md)
+
+If a document renders incorrectly, [report a rendering bug](https://github.com/barrionuevo-agustin/krabpdf/issues/new?template=render-bug.yml) with the smallest HTML file that reproduces it.
 
 ## Specimen Book benchmarks
 

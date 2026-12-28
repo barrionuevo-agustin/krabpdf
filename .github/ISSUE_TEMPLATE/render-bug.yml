@@ -1,0 +1,58 @@
+name: Rendering bug
+description: Report incorrect PDF output or a rendering error with a minimal HTML example.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: KrabPdf version
+      description: Enter the release, package version, or commit you tested.
+      placeholder: 0.1.0-alpha.3
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your OS, architecture, and how you ran KrabPdf (CLI, .NET, REST, gRPC, or Rust).
+      placeholder: Ubuntu 24.04 x64, CLI
+    validations:
+      required: true
+
+  - type: textarea
+    id: html
+    attributes:
+      label: Minimal HTML
+      description: Paste the smallest complete HTML document that still reproduces the issue. Inline any CSS or JavaScript needed to trigger it and replace private data with sample values.
+      placeholder: |
+        <!doctype html>
+        <meta charset="utf-8">
+        <h1>Example</h1>
+      render: html
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact command, code, or request and any render options or assets needed to reproduce the issue.
+      placeholder: Save the example as hello.html and run krabpdf render hello.html hello.pdf.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Describe what appears in the PDF or paste the error. Attach a PDF or screenshot from the sample if it helps show the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Describe what you expected the PDF to show.
+    validations:
+      required: true

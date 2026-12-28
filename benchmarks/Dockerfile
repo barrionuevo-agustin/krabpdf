@@ -10,19 +10,28 @@ RUN cargo build --locked --release -p htmltopdf-cli -p htmltopdf-server
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS dotnet
 
+FROM rust:1.100.1-bookworm AS krabpdf
+RUN rustup toolchain install 1.101.0 --profile minimal
+WORKDIR /workspace
+COPY Cargo.toml Cargo.lock ./
+COPY src/ src/
+COPY native/ native/
+COPY server/ server/
+COPY vendor/ vendor/
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/workspace/target \
+    cargo +1.101.0 build --release --locked -p krabpdf -p krabpdf-server \
+    && install -D target/release/krabpdf /out/krabpdf \
+    && install -D target/release/krabpdf-server /out/krabpdf-server
+
 FROM gotenberg/gotenberg:9.17.0-slim
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends chromium-headless-shell python3-venv unzip weasyprint \
     && rm -rf /var/lib/apt/lists/*
-COPY requirements.txt /tmp/benchmark-requirements.txt
+COPY benchmarks/requirements.txt /tmp/benchmark-requirements.txt
 RUN python3 -m venv /opt/benchmark-python \
     && /opt/benchmark-python/bin/pip install --no-cache-dir -r /tmp/benchmark-requirements.txt
-RUN curl --fail --silent --show-error --location \
-        https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.3/krabpdf-linux-x64.tar.gz \
-        --output /tmp/krabpdf.tar.gz \
-    && tar -xzf /tmp/krabpdf.tar.gz -C /usr/local/bin \
-    && rm /tmp/krabpdf.tar.gz
 # PdfPecker's native glibc build requires glibc 2.43. Use the official .NET tool on Debian 13.
 COPY --from=dotnet /usr/share/dotnet /usr/share/dotnet
 RUN curl --fail --silent --show-error --location \
@@ -35,4 +44,5 @@ RUN curl --fail --silent --show-error --location \
     && pdfpecker --version
 COPY --from=sghtmltopdf /engines/bin/sghtmltopdf /usr/local/bin/
 COPY --from=html2pdf /html2pdf/target/release/htmltopdf /html2pdf/target/release/htmltopdf-server /usr/local/bin/
+COPY --from=krabpdf /out/krabpdf /out/krabpdf-server /usr/local/bin/
 ENTRYPOINT ["/opt/benchmark-python/bin/python", "/repo/benchmarks/specimens.py"]

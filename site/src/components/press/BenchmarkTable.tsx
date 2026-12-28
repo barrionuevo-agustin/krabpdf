@@ -7,9 +7,8 @@ type Measurement = {
   pdfs_per_second: number;
   p95_ms: number;
   peak_rss_mib: number;
-  version?: string;
 };
-type Metric = Exclude<keyof Measurement, 'version'>;
+type Metric = keyof Measurement;
 type SpecimenResults<T> = Record<string, Record<string, T>>;
 type EngineResults<T> = Record<string, SpecimenResults<T>>;
 type BenchmarkReport<T = Measurement> = {
@@ -21,7 +20,6 @@ type BenchmarkReport<T = Measurement> = {
 type TrialMeasurement = Partial<Measurement> & { preflight: { passes: boolean } };
 type BenchmarkSource = BenchmarkReport<TrialMeasurement> & {
   concurrency: number[];
-  reruns?: Record<string, { versions: Record<string, string> }>;
 };
 
 function displayVersion(version: string): string {
@@ -41,15 +39,11 @@ export function publishBenchmark(report: BenchmarkSource): BenchmarkReport {
       const version = report.versions[engine];
       for (const [document, trials] of Object.entries(documents)) {
         const byConcurrency: Record<string, Measurement> = {};
-        const rerunVersion = report.reruns?.[document]?.versions[engine];
         for (const [workers, entry] of Object.entries(trials)) {
           if (!entry.preflight.passes) continue;
           const { pdfs_per_second, p95_ms, peak_rss_mib } = entry;
           if (pdfs_per_second === undefined || p95_ms === undefined || peak_rss_mib === undefined) continue;
           byConcurrency[workers] = { pdfs_per_second, p95_ms, peak_rss_mib };
-          if (rerunVersion && rerunVersion !== version) {
-            byConcurrency[workers].version = displayVersion(rerunVersion);
-          }
         }
         if (Object.keys(byConcurrency).length > 0) measurements[document] = byConcurrency;
       }
@@ -127,7 +121,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
             <tbody>
               {rows.map(({ engine, measurement }) => (
                 <tr key={engine} data-krabpdf={engine === 'krabpdf' ? '' : undefined}>
-                  <th scope="row">{data.engines[engine]}<small>{measurement.version ?? data.versions[engine]}</small></th>
+                  <th scope="row">{data.engines[engine]}<small>{data.versions[engine]}</small></th>
                   {metrics.map(({ key }) => (
                     <td key={key} data-chart={metric === key ? '' : undefined}>
                       <div className="bench-figure">

@@ -1,6 +1,8 @@
 **
 !Cargo.toml
 !Cargo.lock
+!benchmarks/
+!benchmarks/requirements.txt
 !src/
 !src/**
 !native/

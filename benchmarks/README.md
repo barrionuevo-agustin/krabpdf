@@ -5,10 +5,10 @@ La suite mide los seis documentos del catálogo. La compilación de Astro export
 ```bash
 npm --prefix site ci
 npm --prefix site run build
-docker build --platform linux/amd64 -t krabpdf-specimen-benchmark -f benchmarks/Dockerfile benchmarks
+docker build --platform linux/amd64 -t krabpdf-specimen-benchmark -f benchmarks/Dockerfile .
 ```
 
-La imagen parte de Gotenberg 9.17.0 slim y prepara los siete motores en el mismo entorno Debian. Gotenberg convierte por `/forms/convert/html` y PdfPecker usa su herramienta oficial para .NET 10. Ajustá `0-3` a cuatro CPU lógicas disponibles en Docker.
+La imagen parte de Gotenberg 9.17.0 slim y prepara los siete motores en el mismo entorno Debian. Compila el CLI y el servidor de KrabPdf con Rust 1.101.0 a partir del checkout. Gotenberg convierte por `/forms/convert/html` y PdfPecker usa su herramienta oficial para .NET 10. Ajustá `0-3` a cuatro CPU lógicas disponibles en Docker y `--version` a la compilación que estés midiendo.
 
 ```bash
 docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
@@ -19,7 +19,7 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
   krabpdf-specimen-benchmark \
   --krabpdf /usr/local/bin/krabpdf \
   --server /usr/local/bin/krabpdf-server \
-  --version 0.1.0-alpha.3 \
+  --version 0.1.0-alpha.3+workspace \
   --chromium /usr/bin/chromium-headless-shell \
   --weasyprint /usr/bin/weasyprint \
   --sghtmltopdf /usr/local/bin/sghtmltopdf \
@@ -33,6 +33,4 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
   --output /results/specimens-linux.json
 ```
 
-Agregá `--preflight` y elegí otra ruta de salida para revisar la paginación, el tamaño, el texto y el código de barras antes de medir. [Metodología](../docs/guides/rendimiento.md)
-
-Para medir solo el informe financiero, agregá `--specimen informe` y guardá el resultado en otro JSON. La repetición con el arreglo de ligaduras usó los binarios Linux amd64 compilados con `cargo +1.101.0 build --release --locked -p krabpdf -p krabpdf-server`. Montá el directorio de esos binarios en el contenedor y pasá sus rutas en `--krabpdf` y `--server`. La corrida registra esa compilación como `0.1.0-alpha.3+ligatures` en `--version`.
+La portada y el README resumen `results/specimens-linux.json`. Conservá ahí solo la última corrida completa. Usá otra ruta de salida si limitás la ejecución a la comprobación previa con `--preflight` o a un solo documento con `--specimen`. [Metodología](../docs/guides/rendimiento.md)

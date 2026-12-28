@@ -52,10 +52,10 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
           <img src={headerLogo} alt="KrabPdf" width="747" height="122" />
         </a>
         <nav class="editorial-nav" aria-label={copy.navigation}>
-          <a href={`${sectionPrefix}#rendimiento`}>{english ? 'Benchmarks' : 'Rendimiento'}</a>
           <a href={`${sectionPrefix}#specimens`}>{english ? 'Examples' : 'Ejemplos'}</a>
           <a href={`${sectionPrefix}#arquitectura`}>{english ? 'Integrations' : 'Integraciones'}</a>
-          <a href={guidePath(locale, 'compatibility')} aria-current={guideId ? 'true' : undefined}>{english ? 'Docs' : 'Guías'}</a>
+          <a href={`${sectionPrefix}#rendimiento`}>{english ? 'Benchmarks' : 'Rendimiento'}</a>
+          <a href={guidePath(locale, 'getting-started')} aria-current={guideId === 'getting-started' ? 'page' : guideId ? 'true' : undefined}>{english ? 'Docs' : 'Guías'}</a>
         </nav>
         <div class="editorial-tools">
           <a class="editorial-language" href={alternate} hreflang={alternateLocale} lang={alternateLocale}
@@ -71,7 +71,9 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
       <div class="editorial-wrap">
         <div class="editorial-footer-bar">
           <nav aria-label={copy.resources}>
-            <a href={guidePath(locale, 'compatibility')}>{copy.docs}</a>
+            <a href={guidePath(locale, 'getting-started')}>{copy.docs}</a>
+            <a href={`${github}/releases`}>{english ? 'Releases' : 'Versiones'}</a>
+            <a href={`${github}/blob/master/CONTRIBUTING.md`}>{english ? 'Contribute' : 'Contribuir'}</a>
             <a href={github}>GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>
             <a href={`${github}/blob/master/LICENSE`}>{copy.license}</a>
           </nav>

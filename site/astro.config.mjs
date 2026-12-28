@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 
 const base = '/krabpdf/';
-const englishGuideSlugs = ['cli', 'compatibility', 'dotnet', 'benchmarks', 'server'];
+const englishGuideSlugs = ['getting-started', 'cli', 'compatibility', 'dotnet', 'benchmarks', 'server'];
 const previousEnglishBenchmarks = ['alpha2-benchmarks', 'linux-benchmarks', 'linux-profiling', 'linux-invoice'];
 const previousSpanishBenchmarks = ['rendimiento-alpha2', 'rendimiento-linux', 'perfil-linux', 'factura-linux'];
 

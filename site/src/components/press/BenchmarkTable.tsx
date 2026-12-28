@@ -68,7 +68,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
   const [metric, setMetric] = useState<Metric>('pdfs_per_second');
   const metrics = [
     { key: 'pdfs_per_second', label: 'PDF/s', unit: '' },
-    { key: 'p95_ms', label: 'p95', unit: 'ms' },
+    { key: 'p95_ms', label: text('Latencia p95', 'p95 latency'), unit: 'ms' },
     { key: 'peak_rss_mib', label: text('RAM pico', 'Peak RAM'), unit: 'MiB' },
   ] as const;
   const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
@@ -82,23 +82,26 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
   return (
     <div className="bench-layout">
       <div className="bench-controls">
-        <label>{text('Espécimen', 'Specimen')}
-          <select value={document} onChange={event => setDocument(event.target.value)}>
+        <div className="bench-control">
+          <label htmlFor="benchmark-document">{text('Documento', 'Document')}</label>
+          <select id="benchmark-document" value={document} onChange={event => setDocument(event.target.value)}>
             {Object.entries(data.documents).map(([id, title]) => <option key={id} value={id}>{title[locale]}</option>)}
           </select>
-        </label>
-        <label>{text('Modalidad', 'Mode')}
-          <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
+        </div>
+        <div className="bench-control">
+          <label htmlFor="benchmark-mode">{text('Modalidad', 'Mode')}</label>
+          <select id="benchmark-mode" value={mode} onChange={event => setMode(event.target.value as Mode)}>
             <option value="cold">{text('Proceso nuevo por PDF', 'New process per PDF')}</option>
             <option value="resident">{text('Proceso residente', 'Resident process')}</option>
           </select>
-        </label>
-        <label>{text('Conversiones simultáneas', 'Concurrent conversions')}
-          <select value={workers} onChange={event => setWorkers(event.target.value)}>
+        </div>
+        <div className="bench-control">
+          <label htmlFor="benchmark-workers">{text('Conversiones simultáneas', 'Concurrent conversions')}</label>
+          <select id="benchmark-workers" value={workers} onChange={event => setWorkers(event.target.value)}>
             <option value="1">1</option>
             <option value="4">4</option>
           </select>
-        </label>
+        </div>
       </div>
       <div className="bench-results">
         <div className="bench-selection">
@@ -140,7 +143,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
         </div>
         <div className="benchmark-notes">
           <a href={guidePath(locale, 'rendimiento')}>{text('Metodología y datos', 'Method and data')} <ArrowUpRight size={15} aria-hidden="true" /></a>
-          <a href={`#specimen-tab-${document}`}>{text('Ver en el Specimen Book', 'View in the Specimen Book')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href={`#specimen-tab-${document}`}>{text('Ver el PDF de ejemplo', 'View the example PDF')} <ArrowUpRight size={15} aria-hidden="true" /></a>
           <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML (Spanish)')} <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
       </div>

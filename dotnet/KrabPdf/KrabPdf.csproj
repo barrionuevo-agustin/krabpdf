@@ -20,7 +20,7 @@
     <None Update="krabpdf.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll" Condition="Exists('$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll')" Pack="true" PackagePath="runtimes/win-x64/native/" Visible="false" />
     <None Include="$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so" Condition="Exists('$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so')" Pack="true" PackagePath="runtimes/linux-x64/native/" Visible="false" />
-    <None Include="../../docs/guides/dotnet.md" Pack="true" PackagePath="README.md" Visible="false" />
+    <None Include="../../docs/guides/en/dotnet.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
   <Target Name="RequireNativeRenderer" BeforeTargets="GenerateNuspec">
     <Error Condition="!Exists('$(KrabPdfNativeAssets)/win-x64/krabpdf_native.dll') And !Exists('$(KrabPdfNativeAssets)/linux-x64/libkrabpdf_native.so')"

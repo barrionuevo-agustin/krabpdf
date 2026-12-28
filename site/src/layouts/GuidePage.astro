@@ -10,7 +10,7 @@ const { guide, locale } = Astro.props;
 const { Content } = await render(guide);
 const guides = await getCollection(guide.collection);
 const t = textFor(locale);
-const orderedIds = ['dotnet', 'cli', 'server', 'compatibility', 'rendimiento'];
+const orderedIds = ['getting-started', 'cli', 'dotnet', 'server', 'compatibility', 'rendimiento'];
 guides.sort((a, b) => orderedIds.indexOf(a.id) - orderedIds.indexOf(b.id));
 ---
 

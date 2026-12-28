@@ -5,7 +5,7 @@ description: Renderizar HTML desde .NET con el motor nativo de KrabPdf.
 
 # NuGet y .NET
 
-El paquete `KrabPdf` requiere .NET 8 o posterior e incluye el motor nativo para Windows x64 y Linux x64. Instalá la versión alfa desde el directorio de tu proyecto .NET. [KrabPdf en NuGet.org](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.3)
+El [paquete NuGet de KrabPdf](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.3) requiere .NET 8 o posterior. Esta versión alfa incluye el motor nativo para Windows x64 y Linux x64 con glibc. Instalalo desde la carpeta de tu proyecto.
 
 ```shell
 dotnet add package KrabPdf --version 0.1.0-alpha.3
@@ -20,16 +20,20 @@ byte[] pdf = await KrabPdf.RenderAsync("<!doctype html><h1>Hola, KrabPdf</h1>");
 await File.WriteAllBytesAsync("documento.pdf", pdf);
 ```
 
-Si ya usás Razor en .NET, pasá el resultado de `IRazorTemplateEngine.RenderAsync` directamente al motor. `ReadySelector` permite exigir un elemento que el documento agrega cuando termina el script. Se admite JavaScript inline con un conjunto limitado de APIs de DOM.
+## Opciones y cancelación
+
+Pasá el HTML que devuelve Razor o tu motor de plantillas. También podés leerlo de un archivo, como en el ejemplo. Usá el token de cancelación de tu aplicación y configurá `ReadySelector` si un script inline agrega un elemento para indicar que el documento está listo.
 
 ```csharp
-string html = await razor.RenderAsync(viewPath, model);
+string html = await File.ReadAllTextAsync("document.html", cancellationToken);
 byte[] pdf = await KrabPdf.RenderAsync(
     html,
     new RenderOptions { ReadySelector = "#ready-for-print" },
     cancellationToken);
 ```
 
-Un error de renderizado produce `KrabPdfException`. La cancelación interrumpe el JavaScript y se verifica entre fases del renderizado. Para documentos estáticos que deban omitir JavaScript, usá `new RenderOptions { JavaScript = false }`.
+En este ejemplo, `document.html` tiene que producir un elemento con `id="ready-for-print"`. Los fallos de renderizado lanzan `KrabPdfException`. El motor comprueba la cancelación durante la ejecución de JavaScript y entre fases del renderizado.
 
-Si necesitás devolver un `Stream` a otro componente, usá `new MemoryStream(pdf, writable: false)`. El stream queda listo para leer desde el inicio.
+Usá `new RenderOptions { JavaScript = false }` si querés omitir los scripts en un documento estático. Consultá la [compatibilidad HTML y CSS](https://barrionuevo-agustin.github.io/krabpdf/es/docs/compatibility/) para conocer las operaciones de DOM, las opciones de página y los límites.
+
+Si otro componente necesita un stream de lectura, usá `new MemoryStream(pdf, writable: false)`.

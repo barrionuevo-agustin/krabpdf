@@ -5,7 +5,7 @@ description: Render HTML from .NET with the native KrabPdf engine.
 
 # NuGet and .NET
 
-The `KrabPdf` package requires .NET 8 or later and includes the native engine for Windows x64 and Linux x64. Install the alpha version from your .NET project directory. [KrabPdf on NuGet.org](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.3)
+The [KrabPdf NuGet package](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.3) requires .NET 8 or later. This alpha includes the native renderer for Windows x64 and Linux x64 with glibc. Install it from your project directory.
 
 ```shell
 dotnet add package KrabPdf --version 0.1.0-alpha.3
@@ -20,17 +20,20 @@ byte[] pdf = await KrabPdf.RenderAsync("<!doctype html><h1>Hello, KrabPdf</h1>")
 await File.WriteAllBytesAsync("document.pdf", pdf);
 ```
 
-If you already use Razor in .NET, pass the output of `IRazorTemplateEngine.RenderAsync` directly to the engine. With `ReadySelector`, you can require an element that the document adds when the script finishes. Inline JavaScript can use a limited set of DOM APIs.
+## Options and cancellation
 
+Pass the HTML returned by your Razor or other template engine. You can also read it from a file, as shown below. Pass your caller’s cancellation token and set `ReadySelector` if an inline script adds an element that marks the document as ready to print.
 
 ```csharp
-string html = await razor.RenderAsync(viewPath, model);
+string html = await File.ReadAllTextAsync("document.html", cancellationToken);
 byte[] pdf = await KrabPdf.RenderAsync(
     html,
     new RenderOptions { ReadySelector = "#ready-for-print" },
     cancellationToken);
 ```
 
-Rendering failures throw `KrabPdfException`. Cancellation interrupts JavaScript and is checked between rendering phases. For static documents that should skip JavaScript, use `new RenderOptions { JavaScript = false }`.
+In this example, `document.html` must produce an element with `id="ready-for-print"`. Rendering failures throw `KrabPdfException`. The renderer checks cancellation during JavaScript execution and between rendering phases.
 
-If you need to return a `Stream` to another component, use `new MemoryStream(pdf, writable: false)`. The stream is ready to read from the beginning.
+Use `new RenderOptions { JavaScript = false }` for static HTML when scripts should be skipped. See [HTML and CSS compatibility](https://barrionuevo-agustin.github.io/krabpdf/docs/compatibility/) for supported DOM operations, page options, and limits.
+
+If another component needs a readable stream, use `new MemoryStream(pdf, writable: false)`.

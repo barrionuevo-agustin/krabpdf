@@ -5,7 +5,7 @@ description: Comparación de latencia, rendimiento y memoria para seis documento
 
 # Benchmarks del Specimen Book
 
-El benchmark usó los seis documentos de la vista impresa en español. Cada motor recibió los mismos bytes de HTML, CSS y fuentes embebidas. La máquina usó Debian 13 x64 en Docker sobre WSL2, con cuatro CPU lógicas asignadas de un AMD Ryzen AI Max+ 392. [Ver resultados por espécimen](../../#rendimiento) · [Abrir el catálogo](../../#specimens)
+El benchmark usó los seis documentos en español del catálogo. Cada motor recibió el mismo HTML, CSS y las mismas fuentes embebidas. Las pruebas se ejecutaron en Debian 13 x64 en Docker sobre WSL2, con cuatro CPU lógicas de un AMD Ryzen AI Max+ 392. [Comparar resultados por documento](https://barrionuevo-agustin.github.io/krabpdf/es/#rendimiento) · [Abrir el catálogo](https://barrionuevo-agustin.github.io/krabpdf/es/#specimens)
 
 ## Condiciones
 
@@ -18,4 +18,4 @@ El benchmark usó los seis documentos de la vista impresa en español. Cada moto
 
 La corrida del 2026-12-28 registró 294 ensayos y 61.580 PDF validados. KrabPdf se compiló con Rust 1.101.0 a partir del código local de desarrollo. WeasyPrint, sghtmltopdf y HTML2PDF tuvieron fallos de validación. El JSON registra las versiones, los SHA-256 de los HTML y las comprobaciones por ensayo.
 
-[Comparación de los seis documentos y archivos HTML](../../#rendimiento) · [Datos por ensayo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproducir la corrida](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)
+[Datos por ensayo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproducir la corrida](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

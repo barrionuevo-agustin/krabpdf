@@ -14,7 +14,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Include your OS, architecture, and how you ran KrabPdf (CLI, .NET, REST, gRPC, or Rust).
+      description: Include your OS, architecture, and interface (CLI, .NET, REST, gRPC, or Rust). For .NET, include the runtime version.
       placeholder: Ubuntu 24.04 x64, CLI
     validations:
       required: true
@@ -45,7 +45,7 @@ body:
     id: actual
     attributes:
       label: Actual result
-      description: Describe what appears in the PDF or paste the error. Attach a PDF or screenshot from the sample if it helps show the problem.
+      description: Describe what appears in the PDF or paste the error. You can attach a PDF or screenshot generated from the sample HTML above.
     validations:
       required: true
 

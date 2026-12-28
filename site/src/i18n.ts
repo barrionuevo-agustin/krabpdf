@@ -6,10 +6,14 @@ const base = import.meta.env.BASE_URL;
 const englishGuideSlugs: Record<string, string> = {
   rendimiento: 'benchmarks',
 };
+const spanishGuideSlugs: Record<string, string> = {
+  'getting-started': 'primeros-pasos',
+};
 
 export const otherLocale = (locale: Locale): Locale => locale === 'es' ? 'en' : 'es';
 export const homePath = (locale: Locale) => locale === 'en' ? base : `${base}es/`;
-export const guideSlug = (locale: Locale, id: string) => locale === 'en' ? (englishGuideSlugs[id] ?? id) : id;
+export const guideSlug = (locale: Locale, id: string) =>
+  (locale === 'en' ? englishGuideSlugs[id] : spanishGuideSlugs[id]) ?? id;
 export const guidePath = (locale: Locale, id: string) => `${homePath(locale)}docs/${guideSlug(locale, id)}/`;
 export const textFor = (locale: Locale): Translate => (spanish, english) => locale === 'en' ? english : spanish;
 

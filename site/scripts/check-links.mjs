@@ -18,6 +18,15 @@ async function exists(path) {
 const pages = (await readdir(root, { recursive: true })).filter(path => path.endsWith('.html'));
 if (pages.length === 0) throw new Error('No compiled documentation pages. Run the build first.');
 
+const anchors = new Map();
+async function targetAnchors(path) {
+  if (!anchors.has(path)) {
+    const html = await readFile(path, 'utf8');
+    anchors.set(path, new Set(Array.from(html.matchAll(/\s(?:id|name)=["']([^"']+)["']/g), match => match[1])));
+  }
+  return anchors.get(path);
+}
+
 const broken = [];
 for (const path of pages) {
   const html = await readFile(join(root, path), 'utf8');
@@ -29,9 +38,15 @@ for (const path of pages) {
       broken.push(`${path} links outside the site base: ${href}`);
       continue;
     }
-    const target = join(root, decodeURIComponent(url.pathname.slice(site.pathname.length)));
-    if (!(await exists(target)) && !(await exists(join(target, 'index.html')))) {
+    const targetPath = join(root, decodeURIComponent(url.pathname.slice(site.pathname.length)));
+    const target = await exists(targetPath) ? targetPath : join(targetPath, 'index.html');
+    if (!(await exists(target))) {
       broken.push(`${path} links to a missing file: ${href}`);
+      continue;
+    }
+    if (url.hash && target.endsWith('.html')) {
+      const fragment = decodeURIComponent(url.hash.slice(1));
+      if (!(await targetAnchors(target)).has(fragment)) broken.push(`${path} links to a missing anchor: ${href}`);
     }
   }
 }

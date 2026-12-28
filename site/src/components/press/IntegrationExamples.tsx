@@ -1,6 +1,6 @@
 import { CodeXml, Terminal } from 'lucide-react';
 import { useState } from 'react';
-import { textFor, type Locale } from '../../i18n';
+import { guidePath, textFor, type Locale } from '../../i18n';
 import CopyButton from './CopyButton';
 import TabList from './TabList';
 
@@ -22,39 +22,40 @@ interface CodeBlock {
 
 function integrationExamples(locale: Locale): Record<Integration, { instructions: string; blocks: CodeBlock[] }> {
   const text = textFor(locale);
-  const file = text('factura', 'invoice');
+  const file = 'hello';
   const server: CodeBlock = {
-    title: text('Arrancar el servidor', 'Start the server'),
+    title: text('Iniciar el servidor', 'Start the server'),
     language: 'shell',
     code: 'cargo run --locked -p krabpdf-server',
   };
 
   return {
     rust: {
-      instructions: text('En el repositorio de KrabPdf, guarda el ejemplo en examples/render_factura.rs y deja factura.html en la raíz.', 'In the KrabPdf repository, save this example as examples/render_invoice.rs and place invoice.html in the repository root.'),
+      instructions: text('Guardá el código en examples/hello.rs y el HTML en la raíz del repositorio.', 'Save the code in examples/hello.rs and the HTML in the repository root.'),
       blocks: [
         {
-          title: `examples/render_${file}.rs`,
+          title: 'examples/hello.rs',
           language: 'rust',
-          code: `use krabpdf::{render, RenderOptions};
+          code: `use krabpdf::{RenderOptions, render};
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let html = std::fs::read_to_string("${file}.html")?;
     let pdf = render(&html, &RenderOptions::default())?;
-    std::fs::write("${file}.pdf", pdf).map_err(Into::into)
+    std::fs::write("${file}.pdf", pdf)?;
+    Ok(())
 }`,
         },
-        { title: text('Ejecutar el ejemplo', 'Run the example'), language: 'shell', code: `cargo run --locked --example render_${file}` },
+        { title: text('Ejecutar el ejemplo', 'Run the example'), language: 'shell', code: 'cargo run --locked --example hello' },
       ],
     },
     cli: {
-      instructions: text('Instala el binario desde la raíz del repositorio con Rust 1.101 o posterior. Ejecuta el segundo comando donde tengas factura.html.', 'Install the binary from the repository root using Rust 1.101 or later. Run the second command from the directory containing invoice.html.'),
+      instructions: text('Con el binario instalado en PATH, ejecutá el comando en la carpeta de hello.html.', 'With the binary on PATH, run the command in the directory containing hello.html.'),
       blocks: [
-        { title: text('Instalar la CLI', 'Install the CLI'), language: 'shell', code: 'cargo install --locked --path .' },
         { title: text('Generar el PDF', 'Generate the PDF'), language: 'shell', code: `krabpdf render ${file}.html ${file}.pdf` },
       ],
     },
     dotnet: {
-      instructions: text('Ejecuta el comando de instalación en la carpeta de tu proyecto .NET 8 o posterior.', 'Run the install command from your .NET 8 or later project directory.'),
+      instructions: text('Instalá el paquete desde la carpeta de tu proyecto .NET 8 o posterior.', 'Install the package from your .NET 8 or later project directory.'),
       blocks: [
         {
           title: text('Instalar el paquete NuGet', 'Install the NuGet package'),
@@ -66,14 +67,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
           language: 'csharp',
           code: `using KrabPdfNet;
 
-string html = await File.ReadAllTextAsync("${file}.html");
+string html = "<!doctype html><h1>${text('Hola, KrabPdf', 'Hello, KrabPdf')}</h1>";
 byte[] pdf = await KrabPdf.RenderAsync(html);
 await File.WriteAllBytesAsync("${file}.pdf", pdf);`,
         },
       ],
     },
     rest: {
-      instructions: text('Arranca el servidor desde el repositorio y ejecuta la petición en una terminal Bash. La respuesta se guarda en factura.pdf.', 'Start the server from the repository and send the request in a Bash terminal. The response is saved as invoice.pdf.'),
+      instructions: text('Iniciá el servidor desde el repositorio y ejecutá la petición en otra terminal Bash.', 'Start the server from the repository and send the request in a separate Bash terminal.'),
       blocks: [
         server,
         {
@@ -81,14 +82,14 @@ await File.WriteAllBytesAsync("${file}.pdf", pdf);`,
           language: 'shell',
           code: String.raw`curl --fail-with-body \
   --header 'Content-Type: application/json' \
-  --data-binary '{"html":"<!doctype html><h1>${text('Factura', 'Invoice')}</h1>"}' \
+  --data-binary '{"html":"<!doctype html><h1>${text('Hola, KrabPdf', 'Hello, KrabPdf')}</h1>"}' \
   --output ${file}.pdf \
   http://127.0.0.1:8080/v1/render`,
         },
       ],
     },
     grpc: {
-      instructions: text('Deja factura.html en la raíz del repositorio y ejecuta el cliente de ejemplo en otra terminal. El cliente guarda los bytes de la respuesta en factura.pdf.', 'Place invoice.html in the repository root and run the example client in another terminal. The client saves the response bytes as invoice.pdf.'),
+      instructions: text('Guardá hello.html en la raíz del repositorio. Iniciá el servidor y ejecutá el cliente en otra terminal.', 'Save hello.html in the repository root. Start the server and run the client in a separate terminal.'),
       blocks: [
         server,
         {
@@ -130,15 +131,29 @@ export default function IntegrationExamples({ locale }: { locale: Locale }) {
   const [active, setActive] = useState<Integration>('cli');
   const text = textFor(locale);
   const example = integrationExamples(locale)[active];
+  const paths = {
+    rust: guidePath(locale, 'getting-started') + '#rust',
+    cli: guidePath(locale, 'cli'),
+    dotnet: guidePath(locale, 'dotnet'),
+    rest: guidePath(locale, 'server') + '#rest',
+    grpc: guidePath(locale, 'server') + '#grpc',
+  };
+  const sample = guidePath(locale, 'getting-started');
 
   return (
     <div className="integration-card app-frame" id="integracion">
       <TabList tabs={tabs} active={active} onChange={setActive} label={text('Formas de integrar KrabPdf', 'Ways to integrate KrabPdf')} prefix="integration" className="integration-tabs" />
-      {tabs.map(({ id }) => (
+      {tabs.map(({ id, label }) => (
         <div key={id} role="tabpanel" id={`integration-panel-${id}`} aria-labelledby={`integration-tab-${id}`} hidden={active !== id}>
           {active === id && <>
             <p className="integration-instructions">{example.instructions}</p>
+            {id !== 'dotnet' && id !== 'rest' && (
+              <p className="integration-instructions"><a className="integration-guide" href={sample}>{text('Ver el HTML de ejemplo', 'Get the sample HTML')}</a></p>
+            )}
             {example.blocks.map(block => <ExampleBlock key={block.title} {...block} locale={locale} />)}
+            <p className="integration-instructions">
+              <a className="integration-guide" href={paths[id]}>{text(`Guía · ${label}`, `${label} guide`)}</a>
+            </p>
           </>}
         </div>
       ))}

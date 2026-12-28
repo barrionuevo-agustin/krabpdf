@@ -33,4 +33,4 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
   --output /results/specimens-linux.json
 ```
 
-La portada y el README resumen `results/specimens-linux.json`. Conservá ahí solo la última corrida completa. Usá otra ruta de salida si limitás la ejecución a la comprobación previa con `--preflight` o a un solo documento con `--specimen`. [Metodología](../docs/guides/rendimiento.md)
+La comparación de la portada usa `results/specimens-linux.json`. Conservá ahí solo la última corrida completa. Usá otra ruta de salida si limitás la ejecución a la comprobación previa con `--preflight` o a un solo documento con `--specimen`. [Metodología](../docs/guides/rendimiento.md)

@@ -5,7 +5,7 @@ description: Throughput, latency, and memory for six Specimen Book documents on 
 
 # Specimen Book benchmarks
 
-The benchmark used the six documents from the Spanish print previews. Every engine received the same HTML, CSS, and embedded font bytes. The trials ran in Debian 13 x64 in Docker on WSL2, with four logical CPUs assigned from an AMD Ryzen AI Max+ 392. [Compare results by specimen](../../#rendimiento) · [Open the Specimen Book](../../#specimens)
+The benchmark used the six Spanish-language documents from the Specimen Book. Every engine received the same HTML, CSS, and embedded fonts. The trials ran in Debian 13 x64 in Docker on WSL2, with four logical CPUs assigned from an AMD Ryzen AI Max+ 392. [Compare results by document](https://barrionuevo-agustin.github.io/krabpdf/#rendimiento) · [Open the Specimen Book](https://barrionuevo-agustin.github.io/krabpdf/#specimens)
 
 ## Test conditions
 
@@ -18,4 +18,4 @@ The benchmark used the six documents from the Spanish print previews. Every engi
 
 The 2026-12-28 run recorded 294 trials and 61,580 validated PDFs. KrabPdf was compiled from the local development source with Rust 1.101.0. WeasyPrint, sghtmltopdf, and HTML2PDF had output validation failures. The JSON records engine versions, HTML SHA-256 hashes, and per-trial checks.
 
-[Compare all six documents and open their HTML](../../#rendimiento) · [Trial data](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproduce the run](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)
+[Trial data](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproduce the run](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

@@ -6,6 +6,7 @@ target
 **/bin/
 **/obj/
 /artifacts/
+/output/
 /site/.astro/
 /site/dist/
 /site/node_modules/

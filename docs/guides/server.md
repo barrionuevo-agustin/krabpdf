@@ -13,7 +13,7 @@ También podés arrancar el servicio desde el repositorio con Rust 1.101 o poste
 cargo run --locked -p krabpdf-server
 ```
 
-Ambos protocolos escuchan en `127.0.0.1:8080`. `KRABPDF_LISTEN` cambia la dirección y el puerto. `KRABPDF_WORKERS` controla la cantidad máxima de renderizados simultáneos y tiene un valor inicial de `2`. `GET /healthz` responde `204` cuando el servidor acepta conexiones.
+Ambos protocolos escuchan en `127.0.0.1:8080`. `KRABPDF_LISTEN` cambia la dirección y el puerto. `KRABPDF_WORKERS` acepta entre 1 y 64 renderizados simultáneos y vale `2` por defecto. `GET /healthz` responde `204` cuando el servidor acepta conexiones.
 
 ## REST
 
@@ -34,7 +34,7 @@ cargo run --locked -p krabpdf-server --example render_grpc -- \
   http://127.0.0.1:8080 documento.html documento.pdf
 ```
 
-[Contrato Protobuf](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+[Contrato Protobuf de v0.1.0-alpha.3](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.3/server/proto/render.proto) · [Contrato en desarrollo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
 
 ## Contenedor
 
@@ -43,4 +43,8 @@ docker build -t krabpdf-server .
 docker run --rm -p 127.0.0.1:8080:8080 krabpdf-server
 ```
 
-Para un despliegue compartido, colocá el servicio detrás de un proxy que aplique autenticación y TLS a REST y gRPC. Cada HTML admite hasta 4 MiB. El servidor rechaza solicitudes nuevas cuando se ocupan todos los trabajadores y deja las conexiones de salud disponibles.
+Para un despliegue compartido, usá un proxy que aplique autenticación y TLS a REST y gRPC.
+
+## Límites
+
+En v0.1.0-alpha.3, el límite de HTML es de 4 MiB. El cuerpo de la solicitud admite hasta 8 MiB y el PDF de respuesta hasta 32 MiB. Si todos los trabajadores están ocupados, las solicitudes nuevas reciben HTTP `429` o gRPC `RESOURCE_EXHAUSTED`. Las comprobaciones de salud siguen disponibles.

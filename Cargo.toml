@@ -1,6 +1,6 @@
 [package]
 name = "krabpdf"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 edition = "2024"
 rust-version = "1.101"
 description = "Render HTML and CSS to PDF with a native Rust engine"

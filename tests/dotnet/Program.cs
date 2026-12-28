@@ -4,10 +4,15 @@ if (args.Length != 2)
     throw new ArgumentException("Pass an input HTML path and an output PDF path.");
 
 var html = await File.ReadAllTextAsync(args[0]);
-var pdf = await KrabPdf.RenderAsync(html, new RenderOptions { ReadySelector = "#ready-for-print" });
+var options = new RenderOptions { ReadySelector = "#ready-for-print" };
+var pdf = await KrabPdf.RenderAsync(html, options);
 if (!pdf.AsSpan().StartsWith("%PDF-"u8))
     throw new InvalidDataException("The NuGet renderer did not return a PDF.");
 await File.WriteAllBytesAsync(args[1], pdf);
+
+var concurrent = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => KrabPdf.RenderAsync(html, options)));
+if (concurrent.Any(result => !result.AsSpan().SequenceEqual(pdf)))
+    throw new InvalidDataException("Concurrent rendering changed the PDF output.");
 
 try
 {

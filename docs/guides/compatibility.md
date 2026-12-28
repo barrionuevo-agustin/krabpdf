@@ -7,6 +7,10 @@ description: Opciones de página y límites de la versión preliminar de KrabPdf
 
 KrabPdf usa Blitz y Fulgur para aplicar estilos, componer páginas y generar el PDF. Usa QuickJS para ejecutar scripts inline. Implementa un subconjunto del CSS y de las API de un navegador. Antes de migrar una plantilla, comprobá sus saltos de página, fuentes y resultado final.
 
+## En v0.1.0-alpha.5
+
+El binario nativo de Linux musl usa mimalloc para reducir la contención durante la generación simultánea de PDF. Las opciones de render y la API de .NET se mantienen.
+
 ## En v0.1.0-alpha.4
 
 - **Papel y márgenes.** La configuración acepta `paperSize` con `widthMm` y `heightMm`, y `margins` con `topMm`, `rightMm`, `bottomMm` y `leftMm`. Cuando omitís esas opciones y las reglas de `@page`, el papel es A4 y el margen de página es cero.
@@ -15,7 +19,7 @@ KrabPdf usa Blitz y Fulgur para aplicar estilos, componer páginas y generar el 
 - **JavaScript.** Los scripts inline clásicos pueden consultar y crear elementos, modificar clases y estilos y medir cajas. El tiempo, la memoria y las operaciones del DOM tienen límites. Los scripts se ejecutan por defecto. Usá `javaScript: false` para omitirlos y `readySelector` para exigir un elemento cuando el motor comprueba que el documento está listo.
 - **Tiempo y tamaño de entrada.** `timeoutMs` vale 30.000 por defecto y admite entre 1 y 120.000. El límite predeterminado de HTML es de 4 MiB. En la CLI, Rust y .NET, usá `maxHtmlBytes` para admitir hasta 16 MiB con JavaScript desactivado. Consultá la [guía del servidor](https://barrionuevo-agustin.github.io/krabpdf/es/docs/server/#límites) para conocer los límites de REST y gRPC.
 
-La CLI y REST reciben opciones en JSON con nombres en camelCase. En .NET usá las propiedades en PascalCase de `RenderOptions`. Para gRPC, consultá el [contrato Protobuf de la versión](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.4/server/proto/render.proto).
+La CLI y REST reciben opciones en JSON con nombres en camelCase. En .NET usá las propiedades en PascalCase de `RenderOptions`. Para gRPC, consultá el [contrato Protobuf de la versión](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.5/server/proto/render.proto).
 
 ## Calibración de impresión
 

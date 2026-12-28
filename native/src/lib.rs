@@ -5,6 +5,10 @@ use std::{
 
 use krabpdf::{CancellationToken, MAX_STATIC_HTML_BYTES, RenderError, RenderOptions, render_cancellable};
 
+#[cfg(all(target_os = "linux", target_env = "musl"))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const MAX_OPTIONS_BYTES: usize = 64 * 1024;
 
 #[repr(C)]

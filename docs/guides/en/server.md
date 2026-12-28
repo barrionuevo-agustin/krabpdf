@@ -5,7 +5,7 @@ description: Run KrabPdf as an HTTP and gRPC service.
 
 # REST and gRPC server
 
-The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.4)
+The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.5)
 
 You can also start the service from the repository with Rust 1.101 or later.
 
@@ -34,7 +34,7 @@ cargo run --locked -p krabpdf-server --example render_grpc -- \
   http://127.0.0.1:8080 document.html document.pdf
 ```
 
-[Protobuf contract for v0.1.0-alpha.4](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.4/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+[Protobuf contract for v0.1.0-alpha.5](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.5/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
 
 ## Container
 

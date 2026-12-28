@@ -1,0 +1,6 @@
+@media (forced-colors: none) {
+  body[data-film-grain],
+  [data-film-grain] :is(.editorial-benchmarks, .registration-plate, .editorial-footer) {
+    background-image: url('../assets/film-grain.png');
+  }
+}

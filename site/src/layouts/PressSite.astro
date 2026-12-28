@@ -3,6 +3,7 @@ import '@fontsource-variable/instrument-sans/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';
 import '@fontsource-variable/source-serif-4/wght.css';
 import '../styles/editorial.css';
+import '../styles/film-grain.css';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import BrandMetadata from '../components/BrandMetadata.astro';
 import LanguageAlternates from '../components/LanguageAlternates.astro';
@@ -43,7 +44,7 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
     <LanguageAlternates locale={locale} alternate={alternate} />
     <title>{title}</title>
   </head>
-  <body class="editorial">
+  <body class="editorial" data-film-grain>
     <a class="skip-link" href="#main">{copy.skip}</a>
     <header class="editorial-header" id="top">
       <div class="editorial-wrap editorial-nav-bar">

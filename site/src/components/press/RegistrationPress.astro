@@ -1,0 +1,199 @@
+---
+import { ArrowUpRight, Pause, Play } from 'lucide-react';
+import { textFor, type Locale } from '../../i18n';
+import { getSpecimens } from './specimens';
+import '../../styles/registration-press.css';
+
+const { locale } = Astro.props as { locale: Locale };
+const text = textFor(locale);
+const base = import.meta.env.BASE_URL;
+const specimens = getSpecimens(locale);
+const sequence = ['factura', 'informe', 'etiqueta'];
+const proofs = sequence.flatMap(id => specimens.filter(specimen => specimen.id === id));
+---
+
+<registration-press class="registration-press">
+  <figure aria-labelledby="registration-title">
+    <div class="registration-plate">
+      <header class="registration-toolbar">
+        <span id="registration-title">{text('Mesa de registro', 'Registration table')}</span>
+        <button class="registration-toggle" type="button" data-registration-toggle hidden>
+          <span class="registration-pause">
+            <Pause size={15} aria-hidden="true" /> {text('Pausar', 'Pause')}
+          </span>
+          <span class="registration-play">
+            <Play size={15} aria-hidden="true" /> {text('Reanudar', 'Resume')}
+          </span>
+        </button>
+      </header>
+
+      <div class="registration-stage" data-registration-stage aria-hidden="true">
+        <div class="registration-guides"></div>
+        <div class="registration-bed">
+          {proofs.map(({ id }, index) => (
+            <div class="registration-sheet" data-registration-sheet data-specimen={id} data-resting={index === 0 ? '' : undefined}>
+              <div class="registration-layout">
+                <span class="registration-layout-masthead"></span>
+                <span class="registration-layout-title"></span>
+                <span class="registration-layout-fields"></span>
+                <span class="registration-layout-content"></span>
+              </div>
+              <img src={`${base}specimen-previews/${id}.webp`} alt=""
+                width="640" height="906" fetchpriority={index === 0 ? 'high' : undefined} decoding="async" />
+            </div>
+          ))}
+        </div>
+        <div class="registration-rail" data-registration-rail></div>
+        <div class="registration-stages">
+          <span>HTML/CSS</span>
+          <span>PDF</span>
+        </div>
+      </div>
+    </div>
+
+    <figcaption class="registration-caption">
+      <ul class="registration-proofs" role="list">
+        {proofs.map(({ id, title }, index) => (
+          <li>
+            <a class="registration-link" href={`${base}specimen-pdfs/${id}.pdf`}
+              aria-current={index === 0 ? 'true' : undefined}
+              aria-label={text(`Abrir PDF · ${title}`, `Open PDF · ${title} (Spanish)`)}>
+              {title} <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </figcaption>
+  </figure>
+</registration-press>
+
+<script>
+  import { gsap } from 'gsap';
+
+  const secondsPerProof = 6;
+  const exitAt = 2.65;
+  const printAt = 3.95;
+
+  class RegistrationPress extends HTMLElement {
+    #events?: AbortController;
+    #intersection?: IntersectionObserver;
+    #resize?: ResizeObserver;
+    #animation?: gsap.Context;
+
+    connectedCallback() {
+      const stage = this.querySelector<HTMLElement>('[data-registration-stage]');
+      const rail = this.querySelector<HTMLElement>('[data-registration-rail]');
+      const toggle = this.querySelector<HTMLButtonElement>('[data-registration-toggle]');
+      const sheets = gsap.utils.toArray<HTMLElement>('[data-registration-sheet]', this);
+      const images = gsap.utils.toArray<HTMLImageElement>('[data-registration-sheet] img', this);
+      const links = this.querySelectorAll<HTMLAnchorElement>('.registration-link');
+      if (!stage || !rail || !toggle || sheets.length < 2) return;
+
+      const events = new AbortController();
+      this.#events = events;
+      const { signal } = events;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let loop: gsap.core.Timeline | undefined;
+      let ready = false;
+      let visible = false;
+      let paused = false;
+      let active = 0;
+
+      const markCurrent = (index: number) => {
+        if (index === active) return;
+        links[active].removeAttribute('aria-current');
+        links[index].setAttribute('aria-current', 'true');
+        active = index;
+      };
+
+      const syncPlayback = (time?: number) => {
+        if (time !== undefined) loop?.seek(time, true);
+        loop?.paused(paused || !visible || document.hidden || reducedMotion.matches);
+      };
+
+      const buildLoop = () => {
+        const time = loop?.time() ?? 0;
+        this.#animation?.revert();
+        this.#animation = undefined;
+        loop = undefined;
+        toggle.hidden = reducedMotion.matches || !ready;
+
+        if (toggle.hidden || !stage.clientHeight) {
+          markCurrent(0);
+          return;
+        }
+
+        const feedLine = rail.offsetTop;
+        const sheetHeight = sheets[0].offsetHeight;
+        const beforeStage = -feedLine - sheetHeight - 22;
+        const afterStage = stage.clientHeight - feedLine + 24;
+        const updateCurrent = () => {
+          const next = Math.floor(((loop?.time() ?? 0) + secondsPerProof - printAt) / secondsPerProof);
+          markCurrent(next % sheets.length);
+        };
+
+        this.#animation = gsap.context(() => {
+          const timeline = gsap.timeline({
+            paused: true,
+            repeat: -1,
+            defaults: { ease: 'none' },
+            onUpdate: updateCurrent,
+          });
+          timeline.set(sheets, { autoAlpha: 0, y: beforeStage }, 0)
+            .set(sheets[0], { autoAlpha: 1, y: 0 }, 0)
+            .set(images[0], { clipPath: 'inset(0% 0 0 0)' }, 0);
+
+          sheets.forEach((sheet, index) => {
+            const next = (index + 1) % sheets.length;
+            const start = index * secondsPerProof;
+            // From printAt to the end of the segment, the paper travels exactly
+            // one page height. The matching clip leaves the ink below the fixed rail.
+            timeline
+              .to(sheet, { y: afterStage, duration: 1.05, ease: 'power2.in' }, start + exitAt)
+              .set(sheet, { autoAlpha: 0 }, start + exitAt + 1.05)
+              .set(sheets[next], { autoAlpha: 1, y: beforeStage }, start + exitAt + .15)
+              .set(images[next], { clipPath: 'inset(100% 0 0 0)' }, start + exitAt + .15)
+              .to(sheets[next], { y: -sheetHeight, duration: printAt - exitAt - .15, ease: 'power2.in' }, start + exitAt + .15)
+              .to(sheets[next], { y: 0, duration: secondsPerProof - printAt }, start + printAt)
+              .to(images[next], { clipPath: 'inset(0% 0 0 0)', duration: secondsPerProof - printAt }, start + printAt);
+          });
+          loop = timeline;
+        }, this);
+
+        syncPlayback(time);
+        updateCurrent();
+      };
+
+      toggle.addEventListener('click', () => {
+        paused = !paused;
+        this.toggleAttribute('data-registration-paused', paused);
+        syncPlayback();
+      }, { signal });
+      reducedMotion.addEventListener('change', buildLoop, { signal });
+      document.addEventListener('visibilitychange', () => syncPlayback(), { signal });
+
+      this.#intersection = new IntersectionObserver(([entry]) => {
+        visible = entry.intersectionRatio >= .22;
+        syncPlayback();
+      }, { threshold: .22 });
+      this.#intersection.observe(stage);
+      this.#resize = new ResizeObserver(buildLoop);
+      this.#resize.observe(stage);
+
+      void Promise.allSettled(images.map(image => image.decode())).then(() => {
+        if (signal.aborted) return;
+        ready = true;
+        buildLoop();
+      });
+    }
+
+    disconnectedCallback() {
+      this.#events?.abort();
+      this.#intersection?.disconnect();
+      this.#resize?.disconnect();
+      this.#animation?.revert();
+    }
+  }
+
+  customElements.define('registration-press', RegistrationPress);
+</script>

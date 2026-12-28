@@ -30,7 +30,7 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#fbf8f3" />
     <BrandMetadata />
@@ -78,6 +78,16 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
 </html>
 
 <script>
+  const footer = document.querySelector<HTMLElement>('.editorial-footer');
+  const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (footer && theme) {
+    const paper = theme.content;
+    const ink = getComputedStyle(footer).backgroundColor;
+    new IntersectionObserver(([entry]) => {
+      theme.content = entry.isIntersecting ? ink : paper;
+    }).observe(footer);
+  }
+
   const link = document.querySelector<HTMLAnchorElement>('[data-language-path]');
   const alternate = link?.dataset.languagePath;
   if (link && alternate) {

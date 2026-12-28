@@ -22,11 +22,17 @@ message RenderOptions {
   PaperSize paper_size = 4;
   PageMargins margins = 5;
   PageFooter footer = 6;
+  bool snap_css_page_margins = 7;
+  PaperSize media_box_size = 8;
+  optional float content_scale = 9;
 }
 
 message PageFooter {
   string text = 1;
   optional string page_number_format = 2;
+  optional float top_inset_mm = 3;
+  optional float left_inset_mm = 4;
+  optional float right_inset_mm = 5;
 }
 
 message PaperSize {

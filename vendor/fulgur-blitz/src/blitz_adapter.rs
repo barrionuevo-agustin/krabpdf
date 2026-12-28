@@ -478,6 +478,33 @@ pub fn apply_single_pass<P: DomPass + ?Sized>(
     pass.apply(doc, ctx);
 }
 
+/// Give layout the natural dimensions of raster images registered for painting.
+pub(crate) fn set_raster_image_sizes(doc: &mut HtmlDocument, assets: &crate::asset::AssetBundle) {
+    use blitz_dom::node::{ImageData, SpecialElementData};
+    use crate::image::ImageRender;
+
+    if assets.images.is_empty() {
+        return;
+    }
+    let ids = doc.query_selector_all("img[src]").expect("valid image selector");
+    for id in ids {
+        let Some(element) = doc.get_node_mut(id).and_then(|node| node.element_data_mut()) else {
+            continue;
+        };
+        let Some(bytes) = element.attr(blitz_dom::local_name!("src")).and_then(|src| assets.get_image(src)) else {
+            continue;
+        };
+        if let Some((width, height)) = ImageRender::detect_format(bytes)
+            .and_then(|format| ImageRender::decode_dimensions(bytes, format))
+        {
+            element.special_data = SpecialElementData::Image(Box::new(ImageData::IntrinsicSize {
+                width,
+                height,
+            }));
+        }
+    }
+}
+
 /// Resolve styles (Stylo) and compute layout (Taffy).
 pub fn resolve(doc: &mut HtmlDocument) {
     sanitize_inline_svgs(doc);
@@ -624,8 +651,12 @@ fn inline_svg_source(doc: &HtmlDocument, svg_id: usize) -> String {
 /// downstream `resolve()` then re-runs the cascade with the corrected screen
 /// size.
 pub fn set_viewport_size_px(doc: &mut HtmlDocument, width_px: f32, height_px: f32) {
+    let size = (width_px as u32, height_px as u32);
+    if doc.viewport().window_size == size {
+        return;
+    }
     let mut new_viewport = doc.viewport().clone();
-    new_viewport.window_size = (width_px as u32, height_px as u32);
+    new_viewport.window_size = size;
     doc.set_viewport(new_viewport);
 }
 
@@ -741,7 +772,7 @@ pub fn relayout_position_fixed(doc: &mut HtmlDocument, viewport_w_px: f32, viewp
                 taffy::compute_root_layout(base, nid, probe);
                 let max_content_w = base
                     .get_node(id)
-                    .map(|n| n.final_layout.size.width)
+                    .map(|n| n.unrounded_layout.size.width)
                     .unwrap_or(available_w);
                 // §10.3.7: clamp max-content to the available width so
                 // wrappable content wraps at the viewport edge instead
@@ -753,8 +784,21 @@ pub fn relayout_position_fixed(doc: &mut HtmlDocument, viewport_w_px: f32, viewp
             width: width_avail,
             height: taffy::AvailableSpace::Definite(viewport_h_px),
         };
+        // The size probes in block/flex layout can overwrite descendants'
+        // positions after an earlier layout is cached on the root. Reusing that
+        // root cache would leave descendants in their intrinsic-size positions.
+        clear_layout_cache(base, nid);
         taffy::compute_root_layout(base, nid, avail);
-        taffy::round_layout(base, nid);
+        base.round_layout_subtree(nid);
+    }
+
+    fn clear_layout_cache(doc: &mut BaseDocument, node: taffy::NodeId) {
+        use taffy::{CacheTree, TraversePartialTree};
+
+        doc.cache_clear(node);
+        for index in 0..doc.child_count(node) {
+            clear_layout_cache(doc, doc.get_child_id(node, index));
+        }
     }
 
     fn collect_position_fixed_ids(
@@ -4032,9 +4076,7 @@ use crate::draw_primitives::{Affine2D, Point2};
 /// matrix.
 ///
 /// Percentages in `translate` and `transform-origin` are resolved against
-/// the caller-supplied `border_box_width` / `border_box_height` (Taffy's
-/// final layout size — CSS `transform` does not affect layout, so this is
-/// correct).
+/// the caller-supplied untransformed border box dimensions in PDF points.
 ///
 /// Returns `None` if the transform is absent, folds to identity, or
 /// produces a non-finite matrix. Callers use this to suppress wrapper
@@ -4082,26 +4124,15 @@ pub(crate) fn compute_transform(
     Some((m, Point2::new(origin_x, origin_y)))
 }
 
-/// Resolve a `translate`/`transform-origin` length-percentage component
-/// against `basis_pt` (the pt-basis dims `record_transform` feeds — see
-/// the "PR 8i note" in `convert::record_transform`). Percentages resolve
-/// self-consistently against the pt basis and land in pt units
-/// unconverted; pure absolute lengths are genuine CSS px per Stylo's
-/// `resolve()` contract and need the real px->pt fold. `calc(px + %)`
-/// mixes both inside one `resolve()` call — treated as the percentage
-/// path (documented limitation, not fixed here; see fulgur-9vw5 design).
+/// Resolve percentages and absolute terms together in CSS pixels.
 fn resolve_length_component(
     lp: &style::values::computed::LengthPercentage,
     basis_pt: f32,
 ) -> crate::units::Pt {
     use crate::units::F32Units;
     use style::values::computed::Length;
-    let resolved = lp.resolve(Length::new(basis_pt)).px();
-    if lp.has_percentage() {
-        resolved.as_pt()
-    } else {
-        resolved.as_px().in_pt()
-    }
+    let basis_px = basis_pt.as_pt().in_px().to_f32();
+    lp.resolve(Length::new(basis_px)).px().as_px().in_pt()
 }
 
 fn op_to_matrix(

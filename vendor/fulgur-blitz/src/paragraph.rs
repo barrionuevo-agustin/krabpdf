@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use skrifa::MetadataProvider;
 
-use crate::draw_primitives::Canvas;
+use crate::draw_primitives::{Canvas, Rect};
 use crate::image::ImageFormat;
 use crate::units::F32Units;
 
@@ -164,6 +164,36 @@ pub struct LinkSpan {
     pub alt_text: Option<String>,
 }
 
+impl krilla::text::Glyph for ShapedGlyph {
+    fn glyph_id(&self) -> krilla::text::GlyphId {
+        krilla::text::GlyphId::new(self.id)
+    }
+
+    fn text_range(&self) -> std::ops::Range<usize> {
+        self.text_range.clone()
+    }
+
+    fn x_advance(&self, size: f32) -> f32 {
+        self.x_advance * size
+    }
+
+    fn x_offset(&self, size: f32) -> f32 {
+        self.x_offset * size
+    }
+
+    fn y_offset(&self, size: f32) -> f32 {
+        self.y_offset * size
+    }
+
+    fn y_advance(&self, _size: f32) -> f32 {
+        0.0
+    }
+
+    fn location(&self) -> Option<krilla::surface::Location> {
+        None
+    }
+}
+
 /// A pre-extracted glyph run (single font + style).
 ///
 /// `text` is the paragraph's full source text (identical across every
@@ -227,6 +257,8 @@ pub struct InlineImage {
 #[derive(Clone, Debug)]
 pub struct InlineBoxItem {
     pub node_id: Option<usize>,
+    /// Paint for an inline text box whose glyphs remain in the paragraph.
+    pub paint_style: Option<Box<crate::draw_primitives::BlockStyle>>,
     pub width: crate::units::Pt,
     pub height: crate::units::Pt,
     pub x_offset: crate::units::Pt,
@@ -760,31 +792,12 @@ pub fn draw_shaped_lines(
                     if let Some(tracker) = run_region.as_mut() {
                         tracker.transition_to(canvas, link_span_ptr(run.link.as_ref()));
                     }
-                    // Create Krilla font from cached data
-                    let data: krilla::Data = Arc::clone(&run.font_data).into();
-                    let Some(font) = krilla::text::Font::new(data, run.font_index) else {
-                        continue;
-                    };
-
-                    // Convert shaped glyphs to Krilla glyphs
-                    // Values are already normalized (/ font_size) in convert.rs
-                    let krilla_glyphs: Vec<krilla::text::KrillaGlyph> = run
-                        .glyphs
-                        .iter()
-                        .map(|g| krilla::text::KrillaGlyph {
-                            glyph_id: krilla::text::GlyphId::new(g.id),
-                            text_range: g.text_range.clone(),
-                            x_advance: g.x_advance,
-                            x_offset: g.x_offset,
-                            y_offset: g.y_offset,
-                            y_advance: 0.0,
-                            location: None,
-                        })
-                        .collect();
-
-                    if krilla_glyphs.is_empty() {
+                    if run.glyphs.is_empty() {
                         continue;
                     }
+                    let Some(font) = canvas.surface.load_shared_font(&run.font_data, run.font_index) else {
+                        continue;
+                    };
 
                     // Set text color
                     let fill = krilla::paint::Fill {
@@ -806,7 +819,7 @@ pub fn draw_shaped_lines(
                     );
                     canvas.surface.draw_glyphs(
                         start,
-                        &krilla_glyphs,
+                        &run.glyphs,
                         font,
                         &run.text,
                         run.font_size.to_f32(),
@@ -839,42 +852,52 @@ pub fn draw_shaped_lines(
                     if !img.visible {
                         continue;
                     }
+                    // The image and its link share the painted edges.
+                    let rect = Rect {
+                        x: x + img.x_offset,
+                        y: y + img.computed_y,
+                        width: img.width,
+                        height: img.height,
+                    }
+                    .snapped_to_css_pixels();
                     crate::draw_primitives::draw_with_opacity(canvas, img.opacity, |canvas| {
                         let data: krilla::Data = Arc::clone(&img.data).into();
                         let Ok(image) = img.format.to_krilla_image(data) else {
                             return;
                         };
                         let Some(size) =
-                            krilla::geom::Size::from_wh(img.width.to_f32(), img.height.to_f32())
+                            krilla::geom::Size::from_wh(rect.width.to_f32(), rect.height.to_f32())
                         else {
                             return;
                         };
-                        let img_y = y + img.computed_y;
                         let transform = krilla::geom::Transform::from_translate(
-                            (x + img.x_offset).to_f32(),
-                            img_y.to_f32(),
+                            rect.x.to_f32(),
+                            rect.y.to_f32(),
                         );
                         canvas.surface.push_transform(&transform);
                         canvas.surface.draw_image(image, size);
                         canvas.surface.pop();
                     });
 
-                    // Record a rect for this image if it sits under an <a>.
-                    // Matches the image's drawn coordinates exactly:
-                    // (x + x_offset, y + computed_y, width, height).
-                    if let Some(link_span) = img.link.as_ref() {
-                        let rect = crate::draw_primitives::Rect {
-                            x: x + img.x_offset,
-                            y: y + img.computed_y,
-                            width: img.width.max(crate::units::Pt::ZERO),
-                            height: img.height.max(crate::units::Pt::ZERO),
-                        };
-                        if let Some(collector) = canvas.link_collector.as_deref_mut() {
-                            collector.push_rect(link_span, rect);
-                        }
+                    if let Some(link_span) = img.link.as_ref()
+                        && let Some(collector) = canvas.link_collector.as_deref_mut()
+                    {
+                        collector.push_rect(link_span, rect);
                     }
                 }
                 LineItem::InlineBox(ib) => {
+                    if let Some(style) = &ib.paint_style {
+                        if ib.visible {
+                            let x = (x + ib.x_offset).to_f32();
+                            let y = (line_top_abs + ib.computed_y).to_f32();
+                            let (w, h) = (ib.width.to_f32(), ib.height.to_f32());
+                            crate::draw_primitives::draw_with_opacity(canvas, ib.opacity, |canvas| {
+                                crate::background::draw_background(canvas, style, x, y, w, h);
+                                crate::draw_primitives::draw_block_border(canvas, style, x, y, w, h);
+                            });
+                        }
+                        continue;
+                    }
                     // Close any open per-run tag region and clear
                     // `link_run_node_id` before dispatching inline-box
                     // content. `start_tagged` is non-nestable in Krilla:
@@ -888,8 +911,12 @@ pub fn draw_shaped_lines(
                         canvas.link_run_node_id = saved_link_run_node_id;
                         continue;
                     }
-                    let ox = x + ib.x_offset;
-                    let oy = line_top_abs + ib.computed_y;
+                    let mut rect = Rect {
+                        x: x + ib.x_offset,
+                        y: line_top_abs + ib.computed_y,
+                        width: ib.width.max(crate::units::Pt::ZERO),
+                        height: ib.height.max(crate::units::Pt::ZERO),
+                    };
 
                     // PR 8g: dispatch via the v2 path under an offset
                     // transform. `ib.placeholder.node_id`'s geometry-recorded
@@ -926,8 +953,13 @@ pub fn draw_shaped_lines(
                         let geo_y_pt = ctx.margin_top_pt
                             + ctx.drawables.body_offset_pt.1.to_f32()
                             + content_frag.y.in_pt().to_f32();
-                        let off_x = ox.to_f32() - geo_x_pt;
-                        let off_y = oy.to_f32() - geo_y_pt;
+                        if ctx.drawables.images.contains_key(&content_id) {
+                            // Inline positioning supplies the image's final
+                            // translation after the regular layout pass.
+                            rect = rect.snapped_to_css_pixels();
+                        }
+                        let off_x = rect.x.to_f32() - geo_x_pt;
+                        let off_y = rect.y.to_f32() - geo_y_pt;
                         let transform = krilla::geom::Transform::from_translate(off_x, off_y);
                         let link_affine = crate::draw_primitives::Affine2D::translation(
                             off_x.as_pt(),
@@ -962,12 +994,6 @@ pub fn draw_shaped_lines(
                     // Link rect built after the opacity block ends, so link
                     // hit-areas remain intact even for opacity<1.0 boxes.
                     if let Some(link_span) = ib.link.as_ref() {
-                        let rect = crate::draw_primitives::Rect {
-                            x: ox,
-                            y: oy,
-                            width: ib.width.max(crate::units::Pt::ZERO),
-                            height: ib.height.max(crate::units::Pt::ZERO),
-                        };
                         if let Some(collector) = canvas.link_collector.as_deref_mut() {
                             collector.push_rect(link_span, rect);
                         }
@@ -1178,18 +1204,18 @@ mod tests {
                 link_run_node_id: None,
                 in_marked_content: false,
             };
-            // Draw origin (5, 7) pt; rect must land at (5+2, 7+3, 20, 10).
             draw_shaped_lines(&mut canvas, &[line], 5.0_f32.as_pt(), 7.0_f32.as_pt(), None);
         }
 
         let occ = lc.take_page(0);
         assert_eq!(occ.len(), 1, "exactly one link occurrence expected");
         assert_eq!(occ[0].quads.len(), 1, "one rect for the linked image");
-        // Identity transform stack ⇒ the quad vertices are exactly the rect
-        // corners in `transform_rect`'s bl, br, tr, tl order. rect =
-        // (x + x_offset, y + computed_y, width, height) = (7, 10, 20, 10).
+        // The raw edges (7, 10, 27, 20) pt snap to the CSS pixel grid.
         let pts = occ[0].quads[0].points;
-        assert_eq!(pts, [[7.0, 20.0], [27.0, 20.0], [27.0, 10.0], [7.0, 10.0]]);
+        assert_eq!(
+            pts,
+            [[6.75, 20.25], [27.0, 20.25], [27.0, 9.75], [6.75, 9.75]]
+        );
     }
 
     /// Compare a migrated `Pt` coordinate against a raw `f32` expectation.
@@ -1551,6 +1577,7 @@ mod tests {
     #[test]
     fn line_item_inline_box_variant_can_be_constructed() {
         let item = LineItem::InlineBox(InlineBoxItem {
+            paint_style: None,
             node_id: Some(42),
             width: 50.0_f32.as_pt(),
             height: 20.0_f32.as_pt(),
@@ -1595,6 +1622,7 @@ mod tests {
 
         // InlineBox variant — node_id: Some(1).
         let ib = LineItem::InlineBox(InlineBoxItem {
+            paint_style: None,
             node_id: Some(1),
             width: 10.0_f32.as_pt(),
             height: 5.0_f32.as_pt(),
@@ -1785,6 +1813,7 @@ mod tests {
             items: vec![
                 LineItem::Image(make_inline_image(10.0, 6.0, VerticalAlign::Top)),
                 LineItem::InlineBox(InlineBoxItem {
+                    paint_style: None,
                     node_id: None,
                     width: 30.0_f32.as_pt(),
                     height: 20.0_f32.as_pt(),
@@ -2413,6 +2442,7 @@ mod draw_decoration_direct_tests {
     /// Pass `visible: false` to exercise the invisible-inline-box skip path.
     fn make_test_inline_box(visible: bool) -> InlineBoxItem {
         InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 30.0_f32.as_pt(),
             height: 20.0_f32.as_pt(),

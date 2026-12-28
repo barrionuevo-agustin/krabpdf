@@ -425,6 +425,7 @@ mod tests {
     #[test]
     fn before_shifts_inline_box_items() {
         let ib = InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 30.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),
@@ -539,6 +540,7 @@ mod tests {
     fn after_x_offset_from_inline_box() {
         // x_offset=3, width=7 → end=10
         let ib = InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 7.0_f32.as_pt(),
             height: 5.0_f32.as_pt(),
@@ -610,6 +612,7 @@ mod tests {
                     link: None,
                 }),
                 LineItem::InlineBox(InlineBoxItem {
+                    paint_style: None,
                     node_id: None,
                     width: 10.0_f32.as_pt(),
                     height: 5.0_f32.as_pt(),

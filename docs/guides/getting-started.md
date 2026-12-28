@@ -9,7 +9,7 @@ KrabPdf es un motor de código abierto escrito en Rust que convierte HTML y CSS 
 
 ## Generá tu primer PDF
 
-1. Descargá y descomprimí la [versión v0.1.0-alpha.3](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.3) para Windows x64 o Linux x64. El binario de Linux se verifica en Ubuntu 24.04. La CLI funciona sin instalar Rust.
+1. Descargá y descomprimí la [versión v0.1.0-alpha.4](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.4) para Windows x64 o Linux x64. El binario de Linux se verifica en Ubuntu 24.04. La CLI funciona sin instalar Rust.
 2. Guardá este archivo en UTF-8 como `hello.html` en la carpeta descomprimida.
 
 ```html

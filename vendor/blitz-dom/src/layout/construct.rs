@@ -12,9 +12,13 @@ use style::{
     shared_lock::StylesheetGuards,
     values::{
         computed::{Content, ContentItem, Display},
-        specified::box_::{DisplayInside, DisplayOutside},
+        specified::{
+            box_::{DisplayInside, DisplayOutside},
+            text::TextTransformCase,
+        },
     },
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     BaseDocument, ElementData, Node, NodeData,
@@ -61,11 +65,42 @@ fn push_children_and_pseudos(layout_children: &mut Vec<usize>, node: &Node) {
 }
 
 /// Convert a relative line height to an absolute one
-fn resolve_line_height(line_height: parley::LineHeight, font_size: f32) -> f32 {
+fn resolve_line_height(line_height: parley::LineHeight, font_size: f32) -> Option<f32> {
     match line_height {
-        parley::LineHeight::FontSizeRelative(relative) => relative * font_size,
-        parley::LineHeight::Absolute(absolute) => absolute,
-        parley::LineHeight::MetricsRelative(relative) => relative * font_size, //unreachable!(),
+        parley::LineHeight::FontSizeRelative(relative) => Some(relative * font_size),
+        parley::LineHeight::Absolute(absolute) => Some(absolute),
+        parley::LineHeight::MetricsRelative(_) => None,
+    }
+}
+
+fn push_transformed_text(
+    builder: &mut TreeBuilder<TextBrush>,
+    text: &str,
+    transform: TextTransformCase,
+    continues_word: &mut bool,
+) {
+    match transform {
+        TextTransformCase::Uppercase => builder.push_text(&text.to_uppercase()),
+        TextTransformCase::Lowercase => builder.push_text(&text.to_lowercase()),
+        TextTransformCase::Capitalize => {
+            let mut capitalized = String::with_capacity(text.len());
+            for (index, word) in text.split_word_bounds().enumerate() {
+                if (index != 0 || !*continues_word)
+                    && let Some((at, first)) = word.char_indices().find(|(_, ch)| ch.is_alphabetic())
+                {
+                    capitalized.push_str(&word[..at]);
+                    capitalized.extend(first.to_uppercase());
+                    capitalized.push_str(&word[at + first.len_utf8()..]);
+                } else {
+                    capitalized.push_str(word);
+                }
+            }
+            builder.push_text(&capitalized);
+        }
+        _ => builder.push_text(text),
+    }
+    if let Some(last) = text.chars().next_back() {
+        *continues_word = last.is_alphanumeric();
     }
 }
 
@@ -734,6 +769,7 @@ pub(crate) fn build_inline_layout_into(
         .unwrap_or_default();
 
     let root_line_height = resolve_line_height(parley_style.line_height, parley_style.font_size);
+    let mut continues_word = false;
 
     // Create a parley tree builder
     let mut builder = layout_ctx.tree_builder(font_ctx, scale, true, &parley_style);
@@ -767,6 +803,7 @@ pub(crate) fn build_inline_layout_into(
             before_id,
             collapse_mode,
             root_line_height,
+            &mut continues_word,
         );
     }
     for child_id in root_node.children.iter().copied() {
@@ -777,6 +814,7 @@ pub(crate) fn build_inline_layout_into(
             child_id,
             collapse_mode,
             root_line_height,
+            &mut continues_word,
         );
     }
     if let Some(after_id) = root_node.after {
@@ -787,10 +825,48 @@ pub(crate) fn build_inline_layout_into(
             after_id,
             collapse_mode,
             root_line_height,
+            &mut continues_word,
         );
     }
 
     text_layout.text = builder.build_into(&mut text_layout.layout);
+    // Blink reserves whole layout units per text fragment before placing the
+    // next fragment or inline box.
+    text_layout.layout.set_text_fragment_subdivisions(64);
+    text_layout.integral_normal_metrics = !text_layout.layout.has_atomic_inline_boxes()
+        && text_layout.layout.styles().iter().all(|style| {
+            nodes.get(style.brush.id).and_then(Node::primary_styles).is_some_and(|style| {
+                matches!(style.clone_line_height(), ::style::values::computed::LineHeight::Normal)
+            })
+        });
+    text_layout.image_line_strut = None;
+    if text_layout.text.is_empty()
+        && let [inline] = text_layout.layout.inline_boxes()
+        && let Some(image) = nodes.get(inline.id as usize)
+        && image.element_data().is_some_and(|el| el.name.local == local_name!("img"))
+        && image.primary_styles().is_some_and(|style| {
+            use ::style::values::generics::box_::{VerticalAlign, VerticalAlignKeyword};
+            use ::style::computed_values::position::T as Position;
+            matches!(style.clone_vertical_align(), VerticalAlign::Keyword(VerticalAlignKeyword::Baseline))
+                && !matches!(style.clone_position(), Position::Absolute | Position::Fixed)
+        })
+    {
+        // A baseline-aligned image still shares its line with the parent's
+        // font strut, even in the absence of text. Shape a space separately
+        // so the strut has metrics without introducing a PDF glyph.
+        let mut strut = parley::Layout::new();
+        let mut builder = layout_ctx.tree_builder(font_ctx, scale, true, &parley_style);
+        builder.push_text("\u{00a0}");
+        builder.build_into(&mut strut);
+        strut.break_all_lines(None);
+        if let Some(line) = strut.get(0) {
+            let metrics = line.metrics();
+            text_layout.image_line_strut = Some((
+                metrics.baseline,
+                (metrics.line_height - metrics.baseline).max(0.0),
+            ));
+        }
+    }
     return;
 
     fn build_inline_layout_recursive(
@@ -799,7 +875,8 @@ pub(crate) fn build_inline_layout_into(
         parent_id: usize,
         node_id: usize,
         collapse_mode: WhiteSpaceCollapse,
-        root_line_height: f32,
+        root_line_height: Option<f32>,
+        continues_word: &mut bool,
     ) {
         let node = &nodes[node_id];
 
@@ -839,6 +916,7 @@ pub(crate) fn build_inline_layout_into(
                                 child_id,
                                 collapse_mode,
                                 root_line_height,
+                                continues_word,
                             );
                         }
                     }
@@ -865,30 +943,45 @@ pub(crate) fn build_inline_layout_into(
                             builder.push_style_modification_span(&[]);
                             builder.set_white_space_mode(WhiteSpaceCollapse::Preserve);
                             builder.push_text("\n");
+                            *continues_word = false;
                             builder.pop_style_span();
                             builder.set_white_space_mode(collapse_mode);
                         } else {
                             // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
-                            let mut style = node
-                                .primary_styles()
-                                .map(|s| stylo_to_parley::style(node.id, &s))
+                            let computed = node.primary_styles();
+                            let mut style = computed.as_ref()
+                                .map(|s| stylo_to_parley::style(node.id, s))
                                 .unwrap_or_default();
 
                             // dbg!(&style);
 
-                            let font_size = style.font_size;
-
                             // Floor the line-height of the span by the line-height of the inline context
                             // See https://www.w3.org/TR/CSS21/visudet.html#line-height
-                            style.line_height = parley::LineHeight::Absolute(
-                                resolve_line_height(style.line_height, font_size)
-                                    .max(root_line_height),
-                            );
+                            if let Some(height) = resolve_line_height(style.line_height, style.font_size) {
+                                style.line_height =
+                                    parley::LineHeight::Absolute(height.max(root_line_height.unwrap_or(0.0)));
+                            }
 
                             // dbg!(node_id);
                             // dbg!(&style);
 
                             builder.push_style_span(style);
+                            let (leading, trailing) = computed.as_ref().map_or((None, None), |style| {
+                                use ::style::computed_values::direction::T as Direction;
+                                use ::style::values::generics::length::GenericMargin;
+
+                                let margins = style.get_margin();
+                                let marker = |right: bool, margin: &::style::values::computed::Margin| {
+                                    matches!(margin, GenericMargin::LengthPercentage(value) if !value.is_definitely_zero())
+                                        .then(|| super::inline::inline_margin_id(node_id, right))
+                                };
+                                let left = marker(false, &margins.margin_left);
+                                let right = marker(true, &margins.margin_right);
+                                if style.clone_direction() == Direction::Rtl { (right, left) } else { (left, right) }
+                            });
+                            if let Some(id) = leading {
+                                builder.push_inline_spacing(id, parley::InlineSpacing::Leading);
+                            }
 
                             if let Some(before_id) = node.before {
                                 build_inline_layout_recursive(
@@ -898,6 +991,7 @@ pub(crate) fn build_inline_layout_into(
                                     before_id,
                                     collapse_mode,
                                     root_line_height,
+                                    continues_word,
                                 );
                             }
 
@@ -909,6 +1003,7 @@ pub(crate) fn build_inline_layout_into(
                                     child_id,
                                     collapse_mode,
                                     root_line_height,
+                                    continues_word,
                                 );
                             }
                             if let Some(after_id) = node.after {
@@ -919,10 +1014,14 @@ pub(crate) fn build_inline_layout_into(
                                     after_id,
                                     collapse_mode,
                                     root_line_height,
+                                    continues_word,
                                 );
                             }
 
                             builder.pop_style_span();
+                            if let Some(id) = trailing {
+                                builder.push_inline_spacing(id, parley::InlineSpacing::Trailing);
+                            }
                         }
                     }
                     // Inline box
@@ -941,7 +1040,10 @@ pub(crate) fn build_inline_layout_into(
             NodeData::Text(data) => {
                 // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
                 // dbg!(&data.content);
-                builder.push_text(&data.content);
+                let transform = nodes[parent_id]
+                    .primary_styles()
+                    .map_or(TextTransformCase::None, |s| s.clone_text_transform().case());
+                push_transformed_text(builder, &data.content, transform, continues_word);
             }
             NodeData::Comment => {
                 // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);

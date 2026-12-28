@@ -431,6 +431,8 @@ pub struct Drawables {
     /// and `body_offset_pt` for the margin offset), then skipping
     /// body in the main dispatch loop to avoid double-painting.
     pub body_id: Option<NodeId>,
+    /// Preorder of the layout tree's paint-ordered siblings.
+    pub(crate) paint_order: BTreeMap<NodeId, usize>,
     pub block_styles: TrackedMap<BlockEntry>,
     pub paragraphs: TrackedMap<ParagraphEntry>,
     /// Per-source-paragraph multicol slicing emitted by
@@ -487,6 +489,7 @@ impl Default for Drawables {
             root_dir_rtl: false,
             root_id: None,
             body_id: None,
+            paint_order: BTreeMap::new(),
             block_styles: TrackedMap::default(),
             paragraphs: TrackedMap::default(),
             paragraph_slices: BTreeMap::new(),

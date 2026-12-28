@@ -110,17 +110,30 @@ pub(crate) fn style(
     let itext_styles = style.get_inherited_text();
 
     // Convert font size and line height
-    let font_size = font_styles.font_size.used_size.0.px();
+    let css_font_size = font_styles.font_size.used_size.0.px();
+    // Print glyph sizing uses hundredths of a CSS pixel. Keep the
+    // computed CSS length for property resolution and explicit line heights.
+    let hundredths = css_font_size * 100.0;
+    let snapped_font_size = (hundredths + hundredths * f32::EPSILON).floor() / 100.0;
+    let font_size = if snapped_font_size > 0.0 {
+        snapped_font_size
+    } else {
+        css_font_size
+    };
     let line_height = match font_styles.line_height {
-        stylo::LineHeight::Normal => parley::LineHeight::FontSizeRelative(1.2),
-        stylo::LineHeight::Number(num) => parley::LineHeight::FontSizeRelative(num.0),
-        stylo::LineHeight::Length(value) => parley::LineHeight::Absolute(value.0.px()),
+        stylo::LineHeight::Normal => parley::LineHeight::MetricsRelative(1.0),
+        stylo::LineHeight::Number(num) => {
+            parley::LineHeight::Absolute(crate::layout::relative_line_height(css_font_size, num.0))
+        }
+        stylo::LineHeight::Length(value) => {
+            parley::LineHeight::Absolute(crate::layout::rounded_css_layout_length(value.0.px()))
+        }
     };
 
     let letter_spacing = itext_styles
         .letter_spacing
         .0
-        .resolve(Length::new(font_size))
+        .resolve(Length::new(css_font_size))
         .px();
 
     // Convert Bold/Italic

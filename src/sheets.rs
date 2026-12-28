@@ -1,17 +1,10 @@
-use blitz_dom::{BaseDocument, Node, NodeData};
 use blitz_html::HtmlDocument;
 use fulgur::Engine;
 #[cfg(not(feature = "single-sheet-writer"))]
 use lopdf::{Document, Object, dictionary};
-use style::{
-    properties::longhands::position::computed_value::T as Position,
-    values::specified::box_::DisplayOutside,
-};
 
-use crate::{RenderBudget, RenderError, document};
+use crate::{RenderBudget, RenderError, document::SheetTag};
 
-const BOX_TOLERANCE_PX: f32 = 1.5;
-const MAX_SHEETS: usize = 64;
 const MAX_COLLECTED_PDF_BYTES: usize = 64 * 1024 * 1024;
 #[cfg(feature = "prepare-sheets")]
 const MAX_PREPARED_SHEET_BYTES: usize = 8 * 1024 * 1024;
@@ -22,95 +15,77 @@ const MAX_PREPARED_SHEET_BYTES: usize = 8 * 1024 * 1024;
 /// body siblings. Ordinary flow documents still use the renderer's CSS fragmenter.
 pub struct PageSheets {
     dom: HtmlDocument,
-    ids: Vec<usize>,
+    markup: SheetMarkup,
+}
+
+struct SheetMarkup {
+    tags: Vec<SheetTag>,
     full_html: String,
 }
 
 impl PageSheets {
-    pub fn new(dom: HtmlDocument, ids: Vec<usize>, full_html: String) -> Self {
+    pub fn new(dom: HtmlDocument, tags: Vec<SheetTag>, full_html: String) -> Self {
         Self {
             dom,
-            ids,
-            full_html,
+            markup: SheetMarkup { tags, full_html },
         }
-    }
-
-    pub fn find(dom: &BaseDocument, width: f32, height: f32) -> Option<Vec<usize>> {
-        if dom.query_selector("a[href^='#']").ok()?.is_some() {
-            return None;
-        }
-        let body = dom.get_node(dom.query_selector("body").ok()??)?;
-        let mut flow = flow_children(dom, body)?;
-        if let [container] = flow.as_slice() {
-            flow = flow_children(dom, dom.get_node(*container)?)?;
-        }
-        if !(2..=MAX_SHEETS).contains(&flow.len()) {
-            return None;
-        }
-        let mut previous_bottom = None;
-        for id in &flow {
-            let node = dom.get_node(*id)?;
-            let style = node.primary_styles()?;
-            let layout = node.final_layout;
-            if style.clone_position() != Position::Relative
-                || style.clone_height().is_auto()
-                || !within_pixel(layout.size.width, width)
-                || !within_pixel(layout.size.height, height)
-                || !within_pixel(layout.location.x, 0.0)
-                || !within_pixel(layout.location.y, previous_bottom.unwrap_or(0.0))
-            {
-                return None;
-            }
-            previous_bottom = Some(layout.location.y + layout.size.height);
-        }
-        let fixed_inside_flow = dom.query_selector_all("*").ok()?.into_iter().any(|id| {
-            dom.get_node(id).is_some_and(|node| {
-                node.parent != Some(body.id)
-                    && node
-                        .primary_styles()
-                        .is_some_and(|style| style.clone_position() == Position::Fixed)
-            })
-        });
-        if fixed_inside_flow {
-            return None;
-        }
-        Some(flow)
     }
 
     pub fn render(self, engine: &Engine, budget: &RenderBudget) -> Result<Vec<u8>, RenderError> {
+        budget.check()?;
+        let Self { dom, markup } = self;
+        if let Some(pdf) =
+            engine.render_presized_inline(&markup.full_html, markup.tags.len(), dom)?
+        {
+            return check_pdf_size(pdf);
+        }
+        markup.render(engine, budget)
+    }
+}
+
+impl SheetMarkup {
+    fn render(self, engine: &Engine, budget: &RenderBudget) -> Result<Vec<u8>, RenderError> {
         #[cfg(feature = "single-sheet-writer")]
         {
             #[cfg(feature = "prepare-sheets")]
             if let Some(sheets) = self.prepare_html(budget)? {
-                let Self { dom, full_html, .. } = self;
-                drop(dom);
+                let Self { full_html, .. } = self;
                 return render_sheets(engine, budget, &full_html, sheets.into_iter().map(Ok));
             }
-            let sheets = self.ids.iter().map(|keep| Ok(self.sheet_html(*keep)?));
+            let sheets = (0..self.tags.len()).map(|keep| Ok(self.sheet_html(keep)));
             render_sheets(engine, budget, &self.full_html, sheets)
         }
         #[cfg(not(feature = "single-sheet-writer"))]
         self.render_individual_pdfs(engine, budget)
     }
 
-    fn sheet_html(&self, keep: usize) -> Result<String, std::io::Error> {
-        let hidden: Vec<_> = self.ids.iter().copied().filter(|id| *id != keep).collect();
-        document::serialize_document(&self.dom, &hidden)
+    fn sheet_html(&self, keep: usize) -> String {
+        let mut html = String::with_capacity(self.full_html.len());
+        let mut cursor = 0;
+        for (index, tag) in self.tags.iter().enumerate() {
+            if index != keep {
+                html.push_str(&self.full_html[cursor..tag.range.start]);
+                html.push_str(&tag.hidden);
+                cursor = tag.range.end;
+            }
+        }
+        html.push_str(&self.full_html[cursor..]);
+        html
     }
 
     #[cfg(feature = "prepare-sheets")]
     fn prepare_html(&self, budget: &RenderBudget) -> Result<Option<Vec<String>>, RenderError> {
         // Each sheet retains the full document with its siblings hidden. The original size is
         // a lower bound, since the renderer inserts a hiding declaration on those siblings.
-        if self.full_html.len() * self.ids.len() > MAX_PREPARED_SHEET_BYTES {
+        if self.full_html.len() * self.tags.len() > MAX_PREPARED_SHEET_BYTES {
             return Ok(None);
         }
 
-        let mut sheets = Vec::with_capacity(self.ids.len());
+        let mut sheets = Vec::with_capacity(self.tags.len());
         let mut total_capacity = 0;
-        for keep in &self.ids {
+        for keep in 0..self.tags.len() {
             budget.check()?;
-            let html = self.sheet_html(*keep)?;
+            let html = self.sheet_html(keep);
             total_capacity += html.capacity();
             if total_capacity > MAX_PREPARED_SHEET_BYTES {
                 return Ok(None);
@@ -128,9 +103,9 @@ impl PageSheets {
     ) -> Result<Vec<u8>, RenderError> {
         let mut assembler = PdfAssembler::new();
         let mut total_bytes = 0;
-        for keep in &self.ids {
+        for keep in 0..self.tags.len() {
             budget.check()?;
-            let html = self.sheet_html(*keep)?;
+            let html = self.sheet_html(keep);
             let pdf = engine.render(&html)?;
             total_bytes += pdf.len();
             if total_bytes > MAX_COLLECTED_PDF_BYTES {
@@ -173,42 +148,16 @@ fn render_sheets(
             return Ok(engine.render(full_html)?);
         }
     }
-    let pdf = writer.finish()?;
+    check_pdf_size(writer.finish()?)
+}
+
+fn check_pdf_size(pdf: Vec<u8>) -> Result<Vec<u8>, RenderError> {
     if pdf.len() > MAX_COLLECTED_PDF_BYTES {
         return Err(RenderError::Limit(
             "generated PDF exceeds the sheet assembly limit",
         ));
     }
     Ok(pdf)
-}
-
-fn within_pixel(first: f32, second: f32) -> bool {
-    (first - second).abs() <= BOX_TOLERANCE_PX
-}
-
-fn flow_children(dom: &BaseDocument, parent: &Node) -> Option<Vec<usize>> {
-    let mut ids = Vec::new();
-    for id in &parent.children {
-        let child = dom.get_node(*id)?;
-        match &child.data {
-            NodeData::Text(text) if !text.content.trim().is_empty() => return None,
-            NodeData::Element(_) => {
-                let Some(style) = child.primary_styles() else {
-                    continue;
-                };
-                if style.clone_display().outside() == DisplayOutside::None {
-                    continue;
-                }
-                match style.clone_position() {
-                    Position::Fixed => continue,
-                    Position::Absolute => return None,
-                    _ => ids.push(*id),
-                }
-            }
-            _ => {}
-        }
-    }
-    Some(ids)
 }
 
 #[cfg(not(feature = "single-sheet-writer"))]
@@ -283,11 +232,12 @@ mod tests {
             <style>
                 @page { size: 100mm 100mm; margin: 0 }
                 body { margin: 0 }
-                header { position: fixed; top: 0 }
+                header { position: fixed; top: 0; width: 100mm }
+                header span { position: absolute; left: 40mm }
                 article { position: relative; width: 100mm; height: 100mm }
                 article span { position: absolute; top: 20mm }
             </style>
-            <header>Common heading</header>
+            <header>Common heading<span>Fixed badge</span></header>
             <main></main>
             <script>
                 const container = document.querySelector('main');
@@ -297,13 +247,23 @@ mod tests {
                     container.appendChild(sheet);
                 }
             </script>"#;
-        let bytes = crate::render(html, &Default::default()).unwrap();
-        let pdf = Document::load_mem(&bytes).unwrap();
-        assert_eq!(pdf.get_pages().len(), 2);
-        for (page, label) in [(1, "First sheet"), (2, "Second sheet")] {
-            let text = pdf.extract_text(&[page]).unwrap();
-            assert!(text.contains(label), "{text}");
-            assert!(text.contains("Common heading"), "{text}");
+        for parent_style in ["", " style=\"position: relative\""] {
+            let source = html.replace("<main>", &format!("<main{parent_style}>"));
+            let bytes = crate::render(&source, &Default::default()).unwrap();
+            let pdf = Document::load_mem(&bytes).unwrap();
+            assert_eq!(pdf.get_pages().len(), 2);
+            for (page, label) in [(1, "First sheet"), (2, "Second sheet")] {
+                let text = pdf.extract_text(&[page]).unwrap();
+                assert!(text.contains(label), "{text}");
+                assert!(text.contains("Common heading"), "{text}");
+                assert!(text.contains("Fixed badge"), "{text}");
+                let other = if page == 1 {
+                    "Second sheet"
+                } else {
+                    "First sheet"
+                };
+                assert!(!text.contains(other), "{text}");
+            }
         }
     }
 }

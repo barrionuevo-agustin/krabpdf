@@ -31,3 +31,11 @@ For a local preview, run `npm --prefix site run dev` and open `http://localhost:
 ## Pull requests
 
 Open the pull request against `master`. Describe the change, link the issue if one exists, and list the checks you ran. For a rendering fix, include a minimal sample or point to the existing test that exercises it.
+
+## Releases
+
+Update the version in the workspace packages, the lockfile, the NuGet project and smoke test, and the installation examples. Once the changes are on `master`, push a matching version tag such as `v0.1.0-alpha.4`.
+
+The verification workflow builds the Windows and Linux binaries, packs NuGet with the Windows, glibc, and musl native libraries, and tests the installed package on all three runtimes. A version tag publishes the archives and the package on GitHub Releases and sends the package to NuGet.org.
+
+The NuGet.org trusted publishing policy uses the `barrionuevo-agustin/krabpdf` repository, `verify.yml` workflow, and `nuget-publish` environment. The workflow requests a short-lived publishing credential when it runs.

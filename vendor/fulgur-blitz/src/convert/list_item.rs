@@ -497,6 +497,7 @@ mod tests {
 
     fn inline_box(width: f32, x_offset: f32) -> LineItem {
         LineItem::InlineBox(InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: width.as_pt(),
             height: 10.0_f32.as_pt(),

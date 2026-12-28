@@ -5,7 +5,7 @@ description: Ejecutar KrabPdf como un servicio HTTP y gRPC.
 
 # Servidor REST y gRPC
 
-El archivo de la publicación incluye `krabpdf-server` para Linux x64 y `krabpdf-server.exe` para Windows x64. Extraelo y ejecutalo en el servidor. La compilación de Linux se verifica en Ubuntu 24.04. [Descargar KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.3)
+El archivo de la publicación incluye `krabpdf-server` para Linux x64 y `krabpdf-server.exe` para Windows x64. Extraelo y ejecutalo en el servidor. La compilación de Linux se verifica en Ubuntu 24.04. [Descargar KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.4)
 
 También podés arrancar el servicio desde el repositorio con Rust 1.101 o posterior.
 
@@ -34,7 +34,7 @@ cargo run --locked -p krabpdf-server --example render_grpc -- \
   http://127.0.0.1:8080 documento.html documento.pdf
 ```
 
-[Contrato Protobuf de v0.1.0-alpha.3](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.3/server/proto/render.proto) · [Contrato en desarrollo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+[Contrato Protobuf de v0.1.0-alpha.4](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.4/server/proto/render.proto) · [Contrato en desarrollo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
 
 ## Contenedor
 
@@ -47,4 +47,4 @@ Para un despliegue compartido, usá un proxy que aplique autenticación y TLS a 
 
 ## Límites
 
-En v0.1.0-alpha.3, el límite de HTML es de 4 MiB. El cuerpo de la solicitud admite hasta 8 MiB y el PDF de respuesta hasta 32 MiB. Si todos los trabajadores están ocupados, las solicitudes nuevas reciben HTTP `429` o gRPC `RESOURCE_EXHAUSTED`. Las comprobaciones de salud siguen disponibles.
+El límite predeterminado de HTML es de 4 MiB. REST acepta `maxHtmlBytes` para HTML estático con JavaScript desactivado, dentro del límite de 8 MiB del cuerpo de la solicitud. En gRPC, el límite de HTML es de 4 MiB y el de la solicitud es de 8 MiB. Ambos protocolos limitan el PDF de respuesta a 32 MiB. Si todos los trabajadores están ocupados, las solicitudes nuevas reciben HTTP `429` o gRPC `RESOURCE_EXHAUSTED`. Las comprobaciones de salud siguen disponibles.

@@ -3,7 +3,7 @@ use std::{
     ptr, slice,
 };
 
-use krabpdf::{CancellationToken, MAX_HTML_BYTES, RenderError, RenderOptions, render_cancellable};
+use krabpdf::{CancellationToken, MAX_STATIC_HTML_BYTES, RenderError, RenderOptions, render_cancellable};
 
 const MAX_OPTIONS_BYTES: usize = 64 * 1024;
 
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn krabpdf_render(
     }
     unsafe { output.write(Buffer::EMPTY) };
     let result = catch_unwind(AssertUnwindSafe(|| {
-        if html.is_null() || html_length > MAX_HTML_BYTES || options_length > MAX_OPTIONS_BYTES {
+        if html.is_null() || html_length > MAX_STATIC_HTML_BYTES || options_length > MAX_OPTIONS_BYTES {
             return Err(RenderError::InvalidInput(
                 "invalid native HTML or options buffer",
             ));

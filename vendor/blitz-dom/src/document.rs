@@ -863,6 +863,11 @@ impl BaseDocument {
         self.incremental_layout = true;
     }
 
+    /// Rebuild layout on the next resolve instead of reusing measurement caches.
+    pub fn disable_incremental_layout(&mut self) {
+        self.incremental_layout = false;
+    }
+
     /// Restyle the tree and then relayout it
     pub fn resolve(&mut self, current_time_for_animations: f64) {
         if TDocument::as_node(&&self.nodes[0])
@@ -1045,8 +1050,22 @@ impl BaseDocument {
 
     pub fn set_viewport(&mut self, viewport: Viewport) {
         let scale_has_changed = viewport.scale_f64() != self.viewport.scale_f64();
+        let old_device = self.stylist.device();
+        let used_rem = old_device.used_root_font_size();
+        let used_rlh = old_device.used_root_line_height();
         self.viewport = viewport;
-        self.set_stylist_device(make_device(&self.viewport, self.font_ctx.clone()));
+        let device = make_device(&self.viewport, self.font_ctx.clone());
+        // The root style can be reused across a viewport change. Keep the
+        // resolved units until Stylo computes a different root style.
+        device.set_root_font_size(old_device.root_font_size().px());
+        device.set_root_line_height(old_device.root_line_height().px());
+        if used_rem {
+            let _ = device.root_font_size();
+        }
+        if used_rlh {
+            let _ = device.root_line_height();
+        }
+        self.set_stylist_device(device);
         self.scroll_viewport_by(0.0, 0.0); // Clamp scroll offset
 
         if scale_has_changed {
@@ -1251,7 +1270,7 @@ impl BaseDocument {
         // println!("\n\nRESOLVE LAYOUT\n===========\n");
 
         taffy::compute_root_layout(self, root_element_id, available_space);
-        taffy::round_layout(self, root_element_id);
+        self.round_layout_subtree(root_element_id);
 
         // println!("\n\n");
         // taffy::print_tree(self, root_node_id)

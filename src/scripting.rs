@@ -1,5 +1,4 @@
 use std::{
-    borrow::Cow,
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     rc::Rc,
@@ -7,6 +6,7 @@ use std::{
 
 use blitz_dom::{BaseDocument, LocalName, QualName, local_name, ns};
 use blitz_html::{DocumentHtmlParser, HtmlDocument};
+use fulgur::units::F32Units;
 use fulgur::{blitz_adapter, config::Config, gcpm::page_settings::resolve_page_settings};
 use rquickjs::{CatchResultExt, Context, Ctx, Exception, Function, IntoJs, Runtime, Value};
 
@@ -20,7 +20,8 @@ const MAX_DOM_CALLS: usize = 100_000;
 const MAX_DOM_WRITE_BYTES: usize = 8 * 1024 * 1024;
 
 pub enum Prepared<'a> {
-    Html(Cow<'a, str>),
+    InlineDocument(&'a str, Box<HtmlDocument>),
+    Html(String),
     Sheets(Box<PageSheets>),
 }
 
@@ -32,8 +33,8 @@ pub fn prepare<'a>(
 ) -> Result<(Prepared<'a>, fulgur::AssetBundle), RenderError> {
     let (mut dom, _, _) = blitz_adapter::parse_html_with_local_resources(
         html,
-        config.content_width(),
-        config.content_height() as u32,
+        config.content_width().as_pt().in_px().to_f32(),
+        config.page_height().as_pt().in_px().to_f32() as u32,
         &[],
         true,
         None,
@@ -46,17 +47,15 @@ pub fn prepare<'a>(
     };
     if scripts.is_empty() {
         require_selector(&dom, options.ready_selector.as_deref())?;
-        let (assets, changed) = document::embedded_images(&mut dom)?;
-        let html = if changed {
-            Cow::Owned(document::to_html(&dom)?)
-        } else {
-            Cow::Borrowed(html)
-        };
-        return Ok((Prepared::Html(html), assets));
+        let assets = document::embedded_images(&dom)?;
+        return Ok((Prepared::InlineDocument(html, Box::new(dom)), assets));
     }
 
     let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
     settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(&dom));
+    if options.snap_css_page_margins {
+        fulgur::gcpm::page_settings::snap_css_page_margins(&mut settings.page_settings);
+    }
     let (size, margin, landscape) =
         resolve_page_settings(&settings.page_settings, 1, 1, config, false);
     let size = if landscape { size.landscape() } else { size };
@@ -84,6 +83,7 @@ pub fn prepare<'a>(
         calls: 0,
         write_bytes: 0,
         dirty: true,
+        fixed_layout_dirty: true,
         measured_tables: BTreeSet::new(),
         tables: BTreeMap::new(),
     }));
@@ -115,7 +115,7 @@ pub fn prepare<'a>(
         document.check_layout_input()?;
     }
     let sheets = if can_use_sheets {
-        PageSheets::find(&document.dom, width, height)
+        fulgur::pagination_layout::find_presized_sheets(&document.dom, width, height)
     } else {
         None
     };
@@ -127,18 +127,19 @@ pub fn prepare<'a>(
     for table in tables {
         table.preserve_column_widths(&mut document.dom);
     }
-    let (assets, _) = document::embedded_images(&mut document.dom)?;
-    let html = document::to_html(&document.dom)?;
+    let assets = document::embedded_images(&document.dom)?;
+    let (html, sheet_tags) =
+        document::serialize_with_sheets(&document.dom, sheets.as_deref().unwrap_or(&[]))?;
     if html.len() > MAX_HTML_BYTES + MAX_DOM_WRITE_BYTES {
         return Err(RenderError::Limit("generated HTML is too large"));
     }
-    if let Some(ids) = sheets {
+    if sheets.is_some() {
         return Ok((
-            Prepared::Sheets(Box::new(PageSheets::new(document.dom, ids, html))),
+            Prepared::Sheets(Box::new(PageSheets::new(document.dom, sheet_tags, html))),
             assets,
         ));
     }
-    Ok((Prepared::Html(Cow::Owned(html)), assets))
+    Ok((Prepared::Html(html), assets))
 }
 
 fn require_selector(dom: &BaseDocument, selector: Option<&str>) -> Result<(), RenderError> {
@@ -253,6 +254,7 @@ struct ScriptDocument {
     calls: usize,
     write_bytes: usize,
     dirty: bool,
+    fixed_layout_dirty: bool,
     measured_tables: BTreeSet<usize>,
     tables: BTreeMap<usize, Option<AutoTable>>,
 }
@@ -268,11 +270,31 @@ impl ScriptDocument {
         if self.dirty {
             self.check_layout_input()?;
             blitz_adapter::resolve(&mut self.dom);
-            blitz_adapter::relayout_position_fixed(&mut self.dom, self.width, self.height);
             self.dirty = false;
+            self.fixed_layout_dirty = true;
             self.tables.clear();
         }
         Ok(())
+    }
+
+    fn resolve_fixed_layout_for(&mut self, id: usize) {
+        use style::properties::longhands::position::computed_value::T as Position;
+
+        if !self.fixed_layout_dirty {
+            return;
+        }
+        let mut ancestor = self.dom.get_node(id);
+        while let Some(node) = ancestor {
+            if node
+                .primary_styles()
+                .is_some_and(|style| style.clone_position() == Position::Fixed)
+            {
+                blitz_adapter::relayout_position_fixed(&mut self.dom, self.width, self.height);
+                self.fixed_layout_dirty = false;
+                return;
+            }
+            ancestor = node.parent.and_then(|id| self.dom.get_node(id));
+        }
     }
 
     fn call<'js>(
@@ -320,6 +342,7 @@ impl ScriptDocument {
             .get_node(id)
             .filter(|node| node.element_data().is_some())
             .ok_or_else(|| Exception::throw_type(ctx, "invalid element"))?;
+        let mut affects_document = node.flags.is_in_document();
         match operation {
             "get" => return node.attr(LocalName::from(arg)).into_js(ctx),
             "text" => return node.text_content().into_js(ctx),
@@ -329,6 +352,7 @@ impl ScriptDocument {
                 }
                 self.resolve_layout()
                     .map_err(|error| Exception::throw_range(ctx, &error.to_string()))?;
+                self.resolve_fixed_layout_for(id);
                 if operation == "height"
                     && let Some(table_id) = AutoTable::containing_table(&self.dom, id)
                 {
@@ -434,6 +458,7 @@ impl ScriptDocument {
                     .filter(|node| node.element_data().is_some())
                     .ok_or_else(|| Exception::throw_type(ctx, "invalid child element"))?;
                 let child_id = child.id;
+                affects_document |= child.flags.is_in_document();
                 if operation == "remove" {
                     if child.parent != Some(id) {
                         return Err(Exception::throw_type(ctx, "element is not a child"));
@@ -475,7 +500,9 @@ impl ScriptDocument {
             }
             _ => return Err(Exception::throw_type(ctx, "unsupported DOM operation")),
         }
-        self.dirty = true;
+        // Building a detached subtree cannot change the measured document
+        // until it is attached. Moving a connected child can affect either tree.
+        self.dirty |= affects_document;
         ().into_js(ctx)
     }
 
@@ -550,6 +577,32 @@ mod tests {
             panic!("expected flow layout");
         };
         assert!(output.contains("<td>&lt;b&gt;literal&lt;/b&gt; &amp; café</td>"));
+    }
+
+    #[test]
+    fn script_measures_the_snapped_page_content_width_when_requested() {
+        let html = r#"<!doctype html>
+            <style>@page { size: 200px 250px; margin: 10.4px } body { margin: 0 }</style>
+            <div id="width"></div><script>
+                const block = document.getElementById('width');
+                block.textContent = block.offsetWidth;
+            </script>"#;
+        let budget = RenderBudget {
+            deadline: Instant::now() + Duration::from_secs(5),
+            cancellation: Default::default(),
+        };
+        let engine = Engine::builder().build();
+        for (snap, expected) in [(false, "179"), (true, "180")] {
+            let options = RenderOptions {
+                snap_css_page_margins: snap,
+                ..Default::default()
+            };
+            let (output, _) = prepare(html, &options, engine.config(), &budget).unwrap();
+            let Prepared::Html(output) = output else {
+                panic!("expected flow layout")
+            };
+            assert!(output.contains(&format!(">{expected}</div>")), "{output}");
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "krabpdf"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 edition = "2024"
 rust-version = "1.101"
 description = "Render HTML and CSS to PDF with a native Rust engine"
@@ -9,13 +9,18 @@ repository = "https://github.com/barrionuevo-agustin/krabpdf"
 
 [workspace]
 members = ["native", "server"]
-exclude = ["vendor/blitz-dom", "vendor/fontique", "vendor/fulgur-blitz"]
+exclude = ["vendor/blitz-dom", "vendor/fontique", "vendor/fulgur-blitz", "vendor/krilla", "vendor/parley"]
 resolver = "3"
+
+[profile.release]
+opt-level = 2
 
 [patch.crates-io]
 blitz-dom = { path = "vendor/blitz-dom" }
 fontique = { path = "vendor/fontique" }
 fulgur-blitz = { path = "vendor/fulgur-blitz" }
+krilla = { path = "vendor/krilla" }
+parley = { path = "vendor/parley" }
 
 [features]
 default = ["cached-default-stylesheet", "incremental-layout", "prepare-sheets"]
@@ -38,3 +43,6 @@ serde_json = "1"
 style = { package = "stylo", version = "0.8" }
 tempfile = "3"
 thiserror = "2"
+
+[dev-dependencies]
+parley = "0.6"

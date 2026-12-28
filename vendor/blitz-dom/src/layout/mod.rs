@@ -34,6 +34,20 @@ pub(crate) fn resolve_calc_value(calc_ptr: *const (), parent_size: f32) -> f32 {
     result.px()
 }
 
+/// Fixed-point CSS lengths used for layout spacing.
+pub(crate) fn css_layout_length(value: f32) -> f32 {
+    (value * 64.0).trunc() / 64.0
+}
+
+pub(crate) fn rounded_css_layout_length(value: f32) -> f32 {
+    (value * 64.0).round() / 64.0
+}
+
+pub(crate) fn relative_line_height(font_size: f32, factor: f32) -> f32 {
+    let percentage = factor * 100.0;
+    css_layout_length(rounded_css_layout_length(font_size) * percentage / 100.0)
+}
+
 impl BaseDocument {
     fn node_from_id(&self, node_id: taffy::prelude::NodeId) -> &Node {
         &self.nodes[node_id.into()]
@@ -108,8 +122,8 @@ impl LayoutPartialTree for BaseDocument {
                 let font_size = style.clone_font_size().used_size().px();
                 let line_height = match style.clone_line_height() {
                     LineHeight::Normal => font_size * 1.2,
-                    LineHeight::Number(num) => font_size * num.0,
-                    LineHeight::Length(value) => value.0.px(),
+                    LineHeight::Number(num) => relative_line_height(font_size, num.0),
+                    LineHeight::Length(value) => rounded_css_layout_length(value.0.px()),
                 };
 
                 (font_size, line_height)
@@ -239,6 +253,10 @@ impl LayoutPartialTree for BaseDocument {
                                     width: image.width as f32,
                                     height: image.height as f32,
                                 },
+                                ImageData::IntrinsicSize { width, height } => taffy::Size {
+                                    width: *width as f32,
+                                    height: *height as f32,
+                                },
                                 #[cfg(feature = "svg")]
                                 ImageData::Svg(svg) => {
                                     let size = svg.size();
@@ -292,8 +310,9 @@ impl LayoutPartialTree for BaseDocument {
                         let mut table_wrapper = TableTreeWrapper {
                             doc: tree,
                             ctx: context,
+                            resolved_style: None,
                         };
-                        return compute_grid_layout(&mut table_wrapper, node_id, inputs);
+                        return table_wrapper.compute_table_layout(node_id, inputs);
                     }
 
                     if node.flags.is_inline_root() {
@@ -419,7 +438,60 @@ impl RoundTree for BaseDocument {
     }
 
     fn set_final_layout(&mut self, node_id: NodeId, layout: &Layout) {
-        self.node_from_id_mut(node_id).final_layout = *layout;
+        let node = self.node_from_id(node_id);
+        let raw = node.unrounded_layout;
+        let mut layout = if self.uses_unrounded_table_box(node) { raw } else { *layout };
+        // Keep fractional inline-axis edges in print. The shaped glyphs
+        // already use this width and retaining it avoids rounding an inset
+        // independently of the adjacent column.
+        layout.location.x = raw.location.x;
+        layout.size.width = raw.size.width;
+        layout.content_size.width = raw.content_size.width;
+        layout.padding.left = raw.padding.left;
+        layout.padding.right = raw.padding.right;
+        layout.border.left = raw.border.left;
+        layout.border.right = raw.border.right;
+        self.node_from_id_mut(node_id).final_layout = layout;
+    }
+}
+
+impl BaseDocument {
+    /// Round box edges in one coordinate system, then express each origin
+    /// relative to its painted parent. Rounding relative offsets separately
+    /// can accumulate a pixel of error at each nesting level.
+    pub fn round_layout_subtree(&mut self, root: NodeId) {
+        taffy::round_layout(self, root);
+        self.snap_layout_positions(root, 0.0, 0.0);
+    }
+
+    fn snap_layout_positions(
+        &mut self,
+        node_id: NodeId,
+        raw_parent: f32,
+        paint_parent: f32,
+    ) {
+        let node = self.node_from_id(node_id);
+        let relative = node.unrounded_layout.location.y;
+        let raw = raw_parent + relative;
+        let painted = if self.uses_unrounded_table_box(node) {
+            paint_parent + relative
+        } else {
+            raw.round()
+        };
+        self.node_from_id_mut(node_id).final_layout.location.y = painted - paint_parent;
+        for index in 0..self.child_count(node_id) {
+            self.snap_layout_positions(self.get_child_id(node_id, index), raw, painted);
+        }
+    }
+
+    fn uses_unrounded_table_box(&self, node: &Node) -> bool {
+        node.layout_parent.get()
+            .and_then(|id| self.nodes.get(id))
+            .and_then(|node| node.element_data())
+            .is_some_and(|parent| matches!(
+                &parent.special_data,
+                SpecialElementData::TableRoot(table) if table.uniform_cell_border.is_some()
+            ))
     }
 }
 

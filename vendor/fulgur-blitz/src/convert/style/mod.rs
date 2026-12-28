@@ -25,17 +25,32 @@ pub(super) struct StyleContext<'a> {
 
 /// Extract visual style (background, borders, padding, background-image) from a node.
 pub(super) fn extract_block_style(node: &Node, assets: Option<&AssetBundle>) -> BlockStyle {
-    let layout = node.final_layout;
+    extract_block_style_for_layout(node, assets, &node.final_layout)
+}
+
+pub(super) fn extract_block_style_for_layout(
+    node: &Node,
+    assets: Option<&AssetBundle>,
+    layout: &taffy::Layout,
+) -> BlockStyle {
     let mut style = BlockStyle::default();
-    box_metrics::apply_to(&mut style, &layout);
+    let mut paint_box = *layout;
+    let computed = node.primary_styles();
+    if computed.as_ref().is_some_and(|style| {
+        style.clone_display().inside() == ::style::values::specified::box_::DisplayInside::TableCell
+    }) {
+        // Grid rounding can zero one half of a collapsed cell border.
+        paint_box.border = node.unrounded_layout.border;
+    }
+    box_metrics::apply_to(&mut style, &paint_box);
 
     // Extract colors from computed styles
-    if let Some(styles) = node.primary_styles() {
+    if let Some(styles) = computed {
         let current_color = styles.clone_color();
         let ctx = StyleContext {
             styles: &styles,
             current_color: &current_color,
-            layout: &layout,
+            layout,
             assets,
         };
 

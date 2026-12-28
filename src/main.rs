@@ -5,7 +5,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-use krabpdf::{MAX_HTML_BYTES, RenderOptions, render};
+use krabpdf::{RenderError, RenderOptions, render};
 
 const USAGE: &str = "Usage: krabpdf render <input.html|-> <output.pdf|-> [options.json]";
 
@@ -69,22 +69,24 @@ fn convert(
     output: &Path,
     options: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut html = String::new();
-    if input == Path::new("-") {
-        io::stdin()
-            .lock()
-            .take((MAX_HTML_BYTES + 1) as u64)
-            .read_to_string(&mut html)?;
-    } else {
-        fs::File::open(input)?
-            .take((MAX_HTML_BYTES + 1) as u64)
-            .read_to_string(&mut html)?;
-    }
     let options: RenderOptions = match options {
         Some(path) => serde_json::from_slice(&fs::read(path)?)?,
         None => RenderOptions::default(),
     };
-    let pdf = render(&html, &options)?;
+    let input_limit = options.html_byte_limit()?;
+    let read_limit = (input_limit + 1) as u64;
+    let mut html = Vec::new();
+    if input == Path::new("-") {
+        io::stdin().lock().take(read_limit).read_to_end(&mut html)?;
+    } else {
+        fs::File::open(input)?
+            .take(read_limit)
+            .read_to_end(&mut html)?;
+    }
+    if html.len() > input_limit {
+        return Err(RenderError::Limit("HTML exceeds the input size limit").into());
+    }
+    let pdf = render(std::str::from_utf8(&html)?, &options)?;
     fs::write(output, pdf)?;
     Ok(())
 }

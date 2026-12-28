@@ -20,7 +20,7 @@ use crate::paragraph::{
 use crate::units::{F32Units, Pt, Px};
 use blitz_html::HtmlDocument;
 use skrifa::MetadataProvider;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -172,8 +172,30 @@ pub fn dom_to_drawables(
     drawables.root_dir_rtl = extract_root_dir_rtl(doc);
     drawables.root_id = Some(root.id);
     drawables.body_id = find_body_id_in_dom(doc);
+    collect_paint_order(doc, root.id, 0, &mut drawables.paint_order);
     record_semantics_pass(doc, &mut drawables);
     drawables
+}
+
+fn collect_paint_order(
+    doc: &BaseDocument,
+    node_id: usize,
+    depth: usize,
+    ranks: &mut BTreeMap<usize, usize>,
+) {
+    if depth >= MAX_DOM_DEPTH || ranks.contains_key(&node_id) {
+        return;
+    }
+    let Some(node) = doc.get_node(node_id) else {
+        return;
+    };
+    ranks.insert(node_id, ranks.len());
+    let paint_children = node.paint_children.borrow();
+    let children = paint_children.as_deref().filter(|children| !children.is_empty())
+        .unwrap_or(&node.children);
+    for &child in children {
+        collect_paint_order(doc, child, depth + 1, ranks);
+    }
 }
 
 /// Locate the `<body>` element id by walking the html root's children.
@@ -359,7 +381,7 @@ fn node_has_transform(doc: &BaseDocument, node_id: usize) -> bool {
     doc.get_node(node_id)
         .and_then(|node| {
             let styles = node.primary_styles()?;
-            let (w, h) = size_in_pt(node.final_layout.size);
+            let (w, h) = size_in_pt(node.unrounded_layout.size);
             crate::blitz_adapter::compute_transform(&styles, w.to_f32(), h.to_f32())
         })
         .is_some()
@@ -579,25 +601,8 @@ fn record_transform(
     let Some(styles) = node.primary_styles() else {
         return;
     };
-    // PR 8i note: `compute_transform` is documented to take CSS px (per
-    // `.claude/rules/coordinate-system.md` and Stylo's `LengthPercentage`
-    // contract), but is fed pt-valued box dims below (`width_pt`/`height_pt`),
-    // technically violating that contract. This is intentional and remains
-    // correct for percentage resolution (Length is unitless from Stylo's
-    // perspective, so `%` round-trips identically against a pt basis or a
-    // px basis — `transform-origin: 50%` is unaffected either way).
-    //
-    // Absolute-length components (`translate(Npx)`, `matrix()` tx/ty,
-    // `transform-origin: Npx ...`) are a different story: `resolve()` ignores
-    // this basis for them and returns the literal CSS px value, so
-    // `compute_transform`/`op_to_matrix` fold px → pt for real
-    // (`resolve_length_component`, fulgur-9vw5) before returning. The px →
-    // origin → pt conversion this note used to defer to render as "a
-    // separate cleanup tracked for a future PR" is therefore already done
-    // by the time `render::draw_under_transform` consumes `tx.origin` and
-    // the matrix — do not fold again there. Re-enabled by
-    // `transform_integration::rotate_90_at_default_center_origin_fixes_center`.
-    let (width_pt, height_pt) = size_in_pt(node.final_layout.size);
+    // Percentage transforms use the layout border box before paint snapping.
+    let (width_pt, height_pt) = size_in_pt(node.unrounded_layout.size);
     let Some((matrix, origin)) =
         crate::blitz_adapter::compute_transform(&styles, width_pt.to_f32(), height_pt.to_f32())
     else {
@@ -778,7 +783,7 @@ fn convert_multicol_paragraph_slices(
             // simplified version of the per-line shaping in
             // `inline_root::extract_paragraph` covering only `GlyphRun`s
             // — see this function's doc comment for scope notes.
-            let all_lines = shape_paragraph_glyph_runs(doc, layout_ref, &text, ctx);
+            let all_lines = shape_paragraph_glyph_runs(doc, text_layout, layout_ref, &text, ctx);
             if all_lines.is_empty() {
                 continue;
             }
@@ -876,13 +881,13 @@ fn convert_multicol_paragraph_slices(
 /// per-slice fragments — see `convert_multicol_paragraph_slices`.
 fn shape_paragraph_glyph_runs(
     doc: &BaseDocument,
+    text_layout: &blitz_dom::node::TextLayout,
     parley_layout: &parley::Layout<blitz_dom::node::TextBrush>,
     text: &std::sync::Arc<str>,
     ctx: &mut ConvertContext<'_>,
 ) -> Vec<ShapedLine> {
     let mut shaped_lines = Vec::new();
-    for line in parley_layout.lines() {
-        let metrics = line.metrics();
+    for (line, metrics) in parley_layout.lines().zip(text_layout.line_metrics(parley_layout)) {
         let mut items = Vec::new();
         let mut prev_run_key = usize::MAX;
         let mut run_glyph_offset = 0usize;

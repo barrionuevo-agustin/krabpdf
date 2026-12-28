@@ -8,9 +8,15 @@ use crate::draw_primitives::{BlockStyle, BorderStyleValue};
 use crate::units::F32Units;
 
 pub(super) fn apply_to(style: &mut BlockStyle, ctx: &StyleContext<'_>) {
-    // Border color (use top border color for all sides for simplicity)
-    let bc = ctx.styles.clone_border_top_color();
-    style.border_color = absolute_to_rgba(bc.resolve_to_absolute(ctx.current_color));
+    let colors = [
+        ctx.styles.clone_border_top_color(),
+        ctx.styles.clone_border_right_color(),
+        ctx.styles.clone_border_bottom_color(),
+        ctx.styles.clone_border_left_color(),
+    ]
+    .map(|color| absolute_to_rgba(color.resolve_to_absolute(ctx.current_color)));
+    style.border_color = colors[0];
+    style.border_colors = (colors != [colors[0]; 4]).then_some(colors);
 
     // Border radii. Stylo evaluates length-percentage values in CSS px
     // space, so we feed it the CSS-px border-box basis and convert the

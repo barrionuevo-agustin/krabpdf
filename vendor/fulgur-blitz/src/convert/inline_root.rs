@@ -461,8 +461,7 @@ pub(super) fn extract_paragraph(
     let mut shaped_lines = Vec::new();
     let mut accumulated_line_top = crate::units::Pt::ZERO;
 
-    for line in parley_layout.lines() {
-        let metrics = line.metrics();
+    for (line, metrics) in parley_layout.lines().zip(text_layout.line_metrics(parley_layout)) {
         let mut items = Vec::new();
         // Track cumulative glyph offset within a Run across consecutive GlyphRuns
         // that share the same parent Run. Reset when the Run changes.
@@ -533,6 +532,9 @@ pub(super) fn extract_paragraph(
                     }
                 }
                 parley::PositionedLayoutItem::InlineBox(positioned) => {
+                    if parley_layout.inline_spacing(positioned.id).is_some() {
+                        continue;
+                    }
                     let node_id = positioned.id as usize;
                     if let Some(box_node) = doc.get_node(node_id) {
                         if positioned::is_absolutely_positioned(box_node)
@@ -570,8 +572,9 @@ pub(super) fn extract_paragraph(
                         inline_box_baseline_offset_from_drawables(doc, out, node_id)
                             .map(|bo| height - bo)
                             .unwrap_or(crate::units::Pt::ZERO);
-                    let computed_y =
-                        positioned.y.as_px().in_pt() - accumulated_line_top + baseline_shift;
+                    let line_shift = (metrics.baseline - line.metrics().baseline).as_px().in_pt();
+                    let computed_y = positioned.y.as_px().in_pt() + line_shift
+                        - accumulated_line_top + baseline_shift;
                     let visible = doc
                         .get_node(node_id)
                         .map(super::style::extract_opacity_visible)
@@ -579,6 +582,7 @@ pub(super) fn extract_paragraph(
                         .unwrap_or(true);
                     items.push(LineItem::InlineBox(InlineBoxItem {
                         node_id: content,
+                        paint_style: None,
                         width: positioned.width.as_px().in_pt(),
                         height,
                         x_offset: positioned.x.as_px().in_pt(),
@@ -591,6 +595,13 @@ pub(super) fn extract_paragraph(
             }
         }
 
+        if matches!(items.as_slice(), [LineItem::Text(_)])
+            && let Some(parley::PositionedLayoutItem::GlyphRun(run)) = line.items().next()
+            && let Some(box_item) =
+                single_inline_text_box(doc, node, &run, metrics.baseline.as_px().in_pt() - accumulated_line_top, ctx.assets)
+        {
+            items.insert(0, LineItem::InlineBox(box_item));
+        }
         let line_height = metrics.line_height.as_px().in_pt();
         shaped_lines.push(ShapedLine {
             height: line_height,
@@ -605,6 +616,62 @@ pub(super) fn extract_paragraph(
     }
 
     Some(ParagraphRender::new(shaped_lines).with_id(extract_block_id(node)))
+}
+
+fn single_inline_text_box(
+    doc: &BaseDocument,
+    paragraph: &Node,
+    run: &parley::layout::GlyphRun<'_, blitz_dom::node::TextBrush>,
+    line_baseline: Pt,
+    assets: Option<&AssetBundle>,
+) -> Option<InlineBoxItem> {
+    let node = doc.get_node(run.style().brush.id)?;
+    let style = node.primary_styles()?;
+    if node.id == paragraph.id
+        || style.clone_display() != ::style::values::computed::Display::inline()
+    {
+        return None;
+    }
+    let border = style.get_border();
+    let border = taffy::Rect {
+        top: border.border_top_width.to_f32_px(),
+        right: border.border_right_width.to_f32_px(),
+        bottom: border.border_bottom_width.to_f32_px(),
+        left: border.border_left_width.to_f32_px(),
+    };
+    if border == taffy::Rect::ZERO
+        && style.clone_background_color().resolve_to_absolute(&style.clone_color()).alpha == 0.0
+    {
+        return None;
+    }
+    let basis = ::style::values::computed::Length::new(paragraph.final_layout.size.width);
+    let padding = style.get_padding();
+    let padding = taffy::Rect {
+        top: padding.padding_top.0.resolve(basis).px(),
+        right: padding.padding_right.0.resolve(basis).px(),
+        bottom: padding.padding_bottom.0.resolve(basis).px(),
+        left: padding.padding_left.0.resolve(basis).px(),
+    };
+    let metrics = run.run().metrics();
+    let size = taffy::Size {
+        width: run.advance() + padding.left + padding.right + border.left + border.right,
+        height: metrics.ascent + metrics.descent + padding.top + padding.bottom + border.top + border.bottom,
+    };
+    let visual = super::style::extract_block_style_for_layout(node, assets, &taffy::Layout {
+        size, padding, border, ..Default::default()
+    });
+    let (opacity, visible) = extract_opacity_visible(node);
+    Some(InlineBoxItem {
+        node_id: None,
+        paint_style: Some(Box::new(visual)),
+        width: size.width.as_px().in_pt(),
+        height: size.height.as_px().in_pt(),
+        x_offset: (run.offset() - padding.left - border.left).as_px().in_pt(),
+        computed_y: line_baseline - (metrics.ascent + padding.top + border.top).as_px().in_pt(),
+        link: None,
+        opacity,
+        visible,
+    })
 }
 
 #[cfg(test)]
@@ -675,6 +742,7 @@ mod tests {
 
     fn make_inline_box() -> LineItem {
         LineItem::InlineBox(InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 10.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),

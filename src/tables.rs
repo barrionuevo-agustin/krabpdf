@@ -53,7 +53,13 @@ impl AutoTable {
             return None;
         }
 
-        let border = elements(dom, rows[0]).next()?.final_layout.border.top;
+        // Grid rounding may turn the two halves of a shared edge into
+        // different integers. Use the authored border for column sizing.
+        let border = elements(dom, rows[0])
+            .next()?
+            .primary_styles()?
+            .clone_border_top_width()
+            .to_f32_px();
         let mut minimum = vec![0.0_f32; count];
         let mut preferred = vec![0.0_f32; count];
         for row in &rows {
@@ -74,20 +80,19 @@ impl AutoTable {
                 if !style.clone_width().is_auto() || !style.clone_height().is_auto() {
                     return None;
                 }
-                let layout = cell.final_layout;
                 if [
-                    layout.border.top,
-                    layout.border.right,
-                    layout.border.bottom,
-                    layout.border.left,
+                    style.clone_border_top_width(),
+                    style.clone_border_right_width(),
+                    style.clone_border_bottom_width(),
+                    style.clone_border_left_width(),
                 ]
                 .into_iter()
-                .any(|side| (side - border).abs() > 0.01)
+                .any(|side| side.to_f32_px() != border)
                 {
                     return None;
                 }
                 let shaped = element.inline_layout_data.as_ref()?;
-                if !shaped.layout.inline_boxes().is_empty() {
+                if shaped.layout.has_atomic_inline_boxes() {
                     return None;
                 }
                 let sizes = shaped.layout.calculate_content_widths();
@@ -96,9 +101,11 @@ impl AutoTable {
                 } else {
                     sizes.min
                 };
-                let edges = layout.padding.left + layout.padding.right + border;
-                minimum[index] = minimum[index].max(min + edges);
-                preferred[index] = preferred[index].max(sizes.max + edges);
+                let padding = cell.unrounded_layout.padding;
+                let edges = padding.left + padding.right + border;
+                minimum[index] = minimum[index].max(round_up_intrinsic_width(min + edges));
+                preferred[index] =
+                    preferred[index].max(round_up_intrinsic_width(sizes.max + edges));
             }
         }
 
@@ -129,28 +136,14 @@ impl AutoTable {
         let row = dom.get_node(id)?;
         let mut height = 0.0_f32;
         for (cell, column) in elements(dom, row).zip(&self.columns) {
-            let padding = cell.final_layout.padding;
+            let padding = cell.unrounded_layout.padding;
             let available = (column - padding.left - padding.right - self.border).max(0.0);
-            let mut shaped = cell
-                .element_data()?
-                .inline_layout_data
-                .as_ref()?
-                .layout
-                .clone();
+            let text = cell.element_data()?.inline_layout_data.as_ref()?;
+            let mut shaped = text.layout.clone();
             let style = cell.primary_styles()?;
             let wrap = style.clone_text_wrap_mode() != TextWrapMode::Nowrap;
             shaped.break_all_lines(wrap.then_some(available));
-            let text_height = if matches!(
-                style.clone_line_height(),
-                style::values::computed::LineHeight::Normal
-            ) {
-                shaped
-                    .lines()
-                    .map(|line| line.metrics().line_height.round())
-                    .sum::<f32>()
-            } else {
-                shaped.height()
-            };
+            let text_height = text.height_for(&shaped);
             height = height.max(text_height + padding.top + padding.bottom + self.border);
         }
         Some(height)
@@ -162,10 +155,10 @@ impl AutoTable {
             .expect("first table row is still present");
         let mut edits = Vec::with_capacity(self.columns.len() + 1);
         for (cell, width) in elements(dom, first).zip(&self.columns) {
-            let padding = cell.final_layout.padding;
-            // Blitz adds padding to a fixed first-row width when constructing its grid tracks.
-            let content = (width - padding.left - padding.right).max(0.0);
-            edits.push((cell.id, format!("width:{content:.4}px!important;")));
+            edits.push((
+                cell.id,
+                format!("box-sizing:border-box!important;width:{width}px!important;"),
+            ));
         }
         edits.push((self.id, "table-layout:fixed!important;".into()));
         for (id, css) in edits {
@@ -191,32 +184,86 @@ fn elements<'a>(dom: &'a BaseDocument, parent: &'a Node) -> impl Iterator<Item =
         .filter(|child| matches!(&child.data, NodeData::Element(_)))
 }
 
+fn round_up_intrinsic_width(width: f32) -> f32 {
+    (width * 64.0).ceil() / 64.0
+}
+
 fn distribute_columns(minimum: &[f32], preferred: &[f32], available: f32) -> Vec<f32> {
     let min: f32 = minimum.iter().sum();
     let max: f32 = preferred.iter().sum();
     if available <= min {
         return minimum.to_vec();
     }
-    if available <= max {
+    let mut widths: Vec<f32> = if available <= max {
         let share = (available - min) / (max - min);
-        return minimum
+        minimum
             .iter()
             .zip(preferred)
             .map(|(min, max)| min + (max - min) * share)
-            .collect();
+            .collect()
+    } else if max <= 0.0 {
+        vec![available / preferred.len() as f32; preferred.len()]
+    } else {
+        preferred
+            .iter()
+            .map(|width| width * available / max)
+            .collect()
+    };
+    // Fractional shares stay within their column. The final track absorbs
+    // the rounding remainder so the collapsed outer edges keep their width.
+    if let Some((last, first)) = widths.split_last_mut() {
+        for width in first.iter_mut() {
+            *width = (*width * 64.0).floor() / 64.0;
+        }
+        *last = (available - first.iter().sum::<f32>()).max(0.0);
     }
-    if max <= 0.0 {
-        return vec![available / preferred.len() as f32; preferred.len()];
-    }
-    preferred
-        .iter()
-        .map(|width| width * available / max)
-        .collect()
+    widths
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use fulgur::units::F32Units;
+
+    #[test]
+    fn proportional_columns_keep_the_allocated_width() {
+        let columns = distribute_columns(&[1.0, 1.0, 1.0], &[2.0, 3.0, 7.0], 13.0);
+        assert_eq!(columns, [2.15625, 3.25, 7.59375]);
+        assert_eq!(columns.iter().sum::<f32>(), 13.0);
+    }
+
+    #[test]
+    fn collapsed_table_uses_the_same_tracks_for_script_and_render_layout() {
+        let html = r#"<!doctype html>
+            <style>
+                table { border-collapse: collapse; width: 240px; }
+                td { padding: 8px; border: 1px solid; font: 12px Arial, sans-serif; }
+            </style>
+            <table><tr><td>A</td><td>Description</td></tr>
+            <tr><td>B</td><td>Another description</td></tr></table>"#;
+        let doc = fulgur::blitz_adapter::parse_and_layout(
+            html,
+            300.0_f32.as_px(),
+            400.0_f32.as_px(),
+            &[],
+            true,
+        );
+        let id = doc.query_selector("table").unwrap().unwrap();
+        let table = AutoTable::from_layout(&doc, id).expect("uniform collapsed edges");
+        let row_id = table.rows[0];
+        let first = elements(&doc, doc.get_node(row_id).unwrap())
+            .next()
+            .unwrap();
+        assert_eq!(first.final_layout.location.x, 0.5);
+        assert_eq!(
+            table.offset_height(&doc, row_id),
+            Some(first.final_layout.size.height)
+        );
+        assert_eq!(
+            table.offset_height(&doc, id),
+            Some(doc.get_node(id).unwrap().final_layout.size.height)
+        );
+    }
 
     #[test]
     fn narrow_table_cells_respect_nowrap_and_explicit_breaks() {

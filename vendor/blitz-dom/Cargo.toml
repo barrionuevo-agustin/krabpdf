@@ -168,6 +168,9 @@ default-features = false
 version = "0.1.40"
 optional = true
 
+[dependencies.unicode-segmentation]
+version = "1.14"
+
 [dependencies.url]
 version = "2.5.0"
 

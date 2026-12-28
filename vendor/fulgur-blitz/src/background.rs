@@ -518,11 +518,18 @@ fn draw_background_color(
         return;
     };
     let path = if style.has_radius() {
+        let rect = crate::draw_primitives::Rect {
+            x: x.as_pt(),
+            y: y.as_pt(),
+            width: w.as_pt(),
+            height: h.as_pt(),
+        }
+        .snapped_to_css_pixels();
         crate::draw_primitives::build_rounded_rect_path(
-            x,
-            y,
-            w,
-            h,
+            rect.x.to_f32(),
+            rect.y.to_f32(),
+            rect.width.to_f32(),
+            rect.height.to_f32(),
             &style.border_radii.map(|p| p.map(crate::units::Pt::to_f32)),
         )
     } else {

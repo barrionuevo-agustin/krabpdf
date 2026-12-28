@@ -274,6 +274,7 @@ pub enum BreakBefore {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BreakAfter {
     Auto,
+    Avoid,
     Page,
 }
 
@@ -295,6 +296,26 @@ pub struct Rect {
     pub y: crate::units::Pt,
     pub width: crate::units::Pt,
     pub height: crate::units::Pt,
+}
+
+impl Rect {
+    pub(crate) fn snapped_to_css_pixels(self) -> Self {
+        let snap = |value: crate::units::Pt| value.in_px().to_f32().round().as_px().in_pt();
+        let x = snap(self.x);
+        let y = snap(self.y);
+        let width = snap(self.x + self.width) - x;
+        let height = snap(self.y + self.height) - y;
+        if width > crate::units::Pt::ZERO && height > crate::units::Pt::ZERO {
+            Self {
+                x,
+                y,
+                width,
+                height,
+            }
+        } else {
+            self
+        }
+    }
 }
 
 /// Four-point quadrilateral for transformed link areas.
@@ -730,6 +751,8 @@ pub struct BlockStyle {
     pub background_layers: Vec<BackgroundLayer>,
     /// Border color as RGBA
     pub border_color: [u8; 4],
+    /// Individual RGBA colors when the border colors differ by side.
+    pub border_colors: Option<[[u8; 4]; 4]>,
     /// Border widths: top, right, bottom, left
     pub border_widths: [crate::units::Pt; 4],
     /// Padding: top, right, bottom, left
@@ -738,12 +761,22 @@ pub struct BlockStyle {
     pub border_radii: [[crate::units::Pt; 2]; 4],
     /// Border styles: top, right, bottom, left
     pub border_styles: [BorderStyleValue; 4],
+    /// Outer edges owned by a cell in a uniform collapsed table grid.
+    #[doc(hidden)]
+    pub collapsed_cell_edges: Option<CollapsedCellEdges>,
     /// `overflow-x` value
     pub overflow_x: Overflow,
     /// `overflow-y` value
     pub overflow_y: Overflow,
     /// Box shadows in CSS declaration order (first = top-most in paint stack).
     pub box_shadows: Vec<BoxShadow>,
+}
+
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct CollapsedCellEdges {
+    pub right: bool,
+    pub bottom: bool,
 }
 
 /// CSS border-style values supported by fulgur.
@@ -1550,16 +1583,43 @@ pub(crate) fn draw_block_border(
     w: f32,
     h: f32,
 ) {
+    if let Some(edges) = style.collapsed_cell_edges {
+        draw_collapsed_cell_border(canvas, style, edges, x, y, w, h);
+        return;
+    }
     let [bt, br, bb, bl] = style.border_widths.map(crate::units::Pt::to_f32);
     let [st, sr, sb, sl] = style.border_styles;
     if !(bt > 0.0 || br > 0.0 || bb > 0.0 || bl > 0.0) {
         return;
     }
     let bc = &style.border_color;
+    let [top, right, bottom, left] = style.border_colors.unwrap_or([*bc; 4]);
 
     let uniform_width = bt == br && br == bb && bb == bl;
     let uniform_style = st == sr && sr == sb && sb == sl;
-    if style.has_radius() && uniform_width && uniform_style && st != BorderStyleValue::None {
+    let uniform_color = style.border_colors.is_none();
+    if !style.has_radius() {
+        let mut visible_sides = [bt, br, bb, bl]
+            .into_iter()
+            .zip([st, sr, sb, sl])
+            .zip([top, right, bottom, left])
+            .filter(|&((width, _), _)| width > 0.0);
+        if let Some(((_, BorderStyleValue::Solid), color)) = visible_sides.next() {
+            if visible_sides.all(|((_, side), paint)| side == BorderStyleValue::Solid && paint == color) {
+                draw_solid_square_border(canvas, [x, y, w, h], [bt, br, bb, bl], color);
+                return;
+            }
+        }
+    }
+
+    if style.has_radius() && uniform_width && uniform_style && uniform_color && st != BorderStyleValue::None {
+        let rect = Rect {
+            x: x.as_pt(),
+            y: y.as_pt(),
+            width: w.as_pt(),
+            height: h.as_pt(),
+        }
+        .snapped_to_css_pixels();
         let inset = bt / 2.0;
         let inset_radii = style.border_radii.map(|[rx, ry]| {
             [
@@ -1568,10 +1628,10 @@ pub(crate) fn draw_block_border(
             ]
         });
         if let Some(path) = build_rounded_rect_path(
-            x + inset,
-            y + inset,
-            w - inset * 2.0,
-            h - inset * 2.0,
+            rect.x.to_f32() + inset,
+            rect.y.to_f32() + inset,
+            rect.width.to_f32() - inset * 2.0,
+            rect.height.to_f32() - inset * 2.0,
             &inset_radii,
         ) {
             let base = krilla::paint::Stroke {
@@ -1590,6 +1650,7 @@ pub(crate) fn draw_block_border(
     } else if !style.has_radius()
         && uniform_width
         && uniform_style
+        && uniform_color
         && matches!(st, BorderStyleValue::Solid | BorderStyleValue::Double)
     {
         let opacity = alpha_to_opacity(bc[3]);
@@ -1611,7 +1672,6 @@ pub(crate) fn draw_block_border(
         }
         canvas.surface.set_stroke(None);
     } else {
-        let opacity = alpha_to_opacity(bc[3]);
         canvas.surface.set_fill(None);
 
         // top: normal=(0,+half) points down=inward, so outward_sign=-1
@@ -1623,8 +1683,8 @@ pub(crate) fn draw_block_border(
             y + bt / 2.0,
             bt,
             st,
-            bc,
-            opacity,
+            &top,
+            alpha_to_opacity(top[3]),
             true,
             -1.0,
         );
@@ -1637,8 +1697,8 @@ pub(crate) fn draw_block_border(
             y + h - bb / 2.0,
             bb,
             sb,
-            bc,
-            opacity,
+            &bottom,
+            alpha_to_opacity(bottom[3]),
             false,
             1.0, // bottom: normal=(0,+half) points down=outward
         );
@@ -1651,8 +1711,8 @@ pub(crate) fn draw_block_border(
             y + h,
             bl,
             sl,
-            bc,
-            opacity,
+            &left,
+            alpha_to_opacity(left[3]),
             true,
             1.0,
         );
@@ -1665,14 +1725,114 @@ pub(crate) fn draw_block_border(
             y + h,
             br,
             sr,
-            bc,
-            opacity,
+            &right,
+            alpha_to_opacity(right[3]),
             false,
             -1.0, // right: outward_sign=-1
         );
 
         canvas.surface.set_stroke(None);
     }
+}
+
+fn draw_solid_square_border(
+    canvas: &mut Canvas<'_, '_>,
+    [x, y, w, h]: [f32; 4],
+    [top, right, bottom, left]: [f32; 4],
+    color: [u8; 4],
+) {
+    let outer = Rect {
+        x: x.as_pt(),
+        y: y.as_pt(),
+        width: w.as_pt(),
+        height: h.as_pt(),
+    }
+    .snapped_to_css_pixels();
+    let [x, y, w, h] = [outer.x, outer.y, outer.width, outer.height].map(crate::units::Pt::to_f32);
+    let inner_width = w - left - right;
+    let inner_height = h - top - bottom;
+    if inner_width <= 0.0 || inner_height <= 0.0 {
+        fill_border_strips(canvas, &[[x, y, w, h]], color);
+        return;
+    }
+    let strips = [
+        [x, y, w, top],
+        [x, y + h - bottom, w, bottom],
+        [x, y + top, left, inner_height],
+        [x + w - right, y + top, right, inner_height],
+    ];
+    if [top, right, bottom, left].iter().all(|&width| width > 0.0) {
+        fill_border_strips(canvas, &strips, color);
+        return;
+    }
+
+    // Keep an incomplete frame in one paint operation, so shared
+    // edges of adjacent strips don't pick up extra edge coverage.
+    let mut path = krilla::geom::PathBuilder::new();
+    for rectangle in border_rectangles(&strips) {
+        path.push_rect(rectangle);
+    }
+    if let Some(path) = path.finish() {
+        let [red, green, blue, alpha] = color;
+        canvas.surface.set_stroke(None);
+        canvas.surface.set_fill(Some(krilla::paint::Fill {
+            paint: krilla::color::rgb::Color::new(red, green, blue).into(),
+            opacity: alpha_to_opacity(alpha),
+            rule: krilla::paint::FillRule::EvenOdd,
+        }));
+        canvas.surface.draw_path(&path);
+        canvas.surface.set_fill(None);
+    }
+}
+
+fn draw_collapsed_cell_border(
+    canvas: &mut Canvas<'_, '_>,
+    style: &BlockStyle,
+    edges: CollapsedCellEdges,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+) {
+    let half = style.border_widths[0].to_f32();
+    let width = half * 2.0;
+    let snap = |value: f32| value.as_pt().in_px().to_f32().round().as_px().in_pt().to_f32();
+    let left = snap(x - half);
+    let top = snap(y - half);
+    let right = snap(x + w - half);
+    let bottom = snap(y + h - half);
+    let right_end = if edges.right { right + width } else { right };
+
+    // Each seam belongs to the cell on its right or below. The outer
+    // right and bottom complete the frame without overlapping corners.
+    let vertical = bottom - top - width;
+    fill_border_strips(canvas, &[
+        [left, top, right_end - left, width],
+        [left, top + width, width, vertical],
+        [right, top + width, if edges.right { width } else { 0.0 }, vertical],
+        [left, bottom, right_end - left, if edges.bottom { width } else { 0.0 }],
+    ], style.border_color);
+}
+
+fn fill_border_strips(
+    canvas: &mut Canvas<'_, '_>,
+    strips: &[[f32; 4]],
+    [red, green, blue, alpha]: [u8; 4],
+) {
+    // Keep each strip an independent fill so PDF viewers can rasterize
+    // it as a rectangle at printer resolutions.
+    let rectangles: Vec<_> = border_rectangles(strips).collect();
+    canvas.surface.fill_rectangles(
+        &rectangles,
+        krilla::color::rgb::Color::new(red, green, blue),
+        alpha_to_opacity(alpha),
+    );
+}
+
+fn border_rectangles(strips: &[[f32; 4]]) -> impl Iterator<Item = krilla::geom::Rect> + '_ {
+    strips.iter()
+        .filter(|&&[_, _, width, height]| width > 0.0 && height > 0.0)
+        .filter_map(|&[x, y, width, height]| krilla::geom::Rect::from_xywh(x, y, width, height))
 }
 
 // ─── clamp_marker_size ───────────────────────────────────

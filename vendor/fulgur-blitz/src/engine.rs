@@ -4,6 +4,7 @@ use crate::convert::ConvertContext;
 use crate::error::Result;
 use crate::units::F32Units;
 use krilla::SerializeSettings;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::DerefMut;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,8 @@ use std::path::{Path, PathBuf};
 /// Reusable PDF generation engine.
 pub struct Engine {
     config: Config,
+    media_box_size: Option<PageSize>,
+    content_scale: f32,
     assets: Option<AssetBundle>,
     base_path: Option<PathBuf>,
     template: Option<(String, String)>,
@@ -18,6 +21,7 @@ pub struct Engine {
     serialize_settings: SerializeSettings,
     system_fonts: bool,
     custom_serialize_settings: bool,
+    snap_css_page_margins: bool,
 }
 
 /// Renderer-agnostic layout result produced by [`Engine::layout`].
@@ -71,12 +75,15 @@ struct LayoutArtifacts {
     implicit_href_map: BTreeMap<usize, String>,
     collected_anchor_map: AnchorMap,
     needs_pass_two: bool,
+    presized_sheets: bool,
 }
 
 impl Engine {
     pub fn builder() -> EngineBuilder {
         EngineBuilder {
             config_builder: Config::builder(),
+            media_box_size: None,
+            content_scale: 1.0,
             assets: None,
             base_path: None,
             template: None,
@@ -84,6 +91,7 @@ impl Engine {
             serialize_settings: SerializeSettings::default(),
             system_fonts: true,
             custom_serialize_settings: false,
+            snap_css_page_margins: false,
         }
     }
 
@@ -143,11 +151,86 @@ impl Engine {
     /// `CounterPass::with_anchor_map` substitute real values instead of
     /// fixed-width placeholders.
     pub fn render(&self, html: &str) -> Result<Vec<u8>> {
-        let (artifacts, anchors) = self.layout_for_render(html)?;
+        self.render_with_document(html, None)
+    }
+
+    /// Render an inline-only HTML document that has already been parsed with
+    /// system fonts and with external resources disabled.
+    ///
+    /// The original source is required for operations that need a fresh DOM.
+    pub fn render_parsed_inline(
+        &self,
+        html: &str,
+        document: blitz_html::HtmlDocument,
+    ) -> Result<Vec<u8>> {
+        let document = self.can_reuse_inline_dom(html).then_some(document);
+        self.render_with_document(html, document)
+    }
+
+    fn can_reuse_inline_dom(&self, html: &str) -> bool {
+        self.system_fonts
+            && self.base_path.is_none()
+            && self.fonts().is_empty()
+            && !html.contains("::marker")
+    }
+
+    fn render_with_document(
+        &self,
+        html: &str,
+        document: Option<blitz_html::HtmlDocument>,
+    ) -> Result<Vec<u8>> {
+        let (artifacts, anchors) = self.layout_for_render(html, document)?;
         let mut document =
             crate::render::new_pdf_document(&self.config, self.serialize_settings.clone());
         self.render_artifacts(artifacts, anchors.as_ref(), &mut document, 0)?;
         crate::render::finish_pdf(document)
+    }
+
+    /// Render contiguous page-sized boxes in one layout when each box can
+    /// occupy its own page without changing its layout.
+    pub fn render_presized_sheets(&self, html: &str, count: usize) -> Result<Option<Vec<u8>>> {
+        self.render_presized_with_document(html, count, None)
+    }
+
+    /// Render pre-sized sheets from a parsed inline DOM. If the parsed
+    /// layout cannot be used, retry from the serialized source.
+    pub fn render_presized_inline(
+        &self,
+        html: &str,
+        count: usize,
+        mut document: blitz_html::HtmlDocument,
+    ) -> Result<Option<Vec<u8>>> {
+        if self.can_reuse_inline_dom(html) {
+            document.disable_incremental_layout();
+            if let Some(pdf) = self.render_presized_with_document(html, count, Some(document))? {
+                return Ok(Some(pdf));
+            }
+        } else {
+            drop(document);
+        }
+        self.render_presized_sheets(html, count)
+    }
+
+    fn render_presized_with_document(
+        &self,
+        html: &str,
+        count: usize,
+        document: Option<blitz_html::HtmlDocument>,
+    ) -> Result<Option<Vec<u8>>> {
+        if self.config.effective_tagging() || self.config.effective_bookmarks() {
+            return Ok(None);
+        }
+        let artifacts = self.layout_to_drawables(html, None, Some(count), document)?;
+        if !artifacts.presized_sheets
+            || artifacts.needs_pass_two
+            || crate::pagination_layout::implied_page_count(&artifacts.pagination_geometry) as usize != count
+        {
+            return Ok(None);
+        }
+        let mut document =
+            crate::render::new_pdf_document(&self.config, self.serialize_settings.clone());
+        self.render_artifacts(artifacts, None, &mut document, 0)?;
+        crate::render::finish_pdf(document).map(Some)
     }
 
     /// Begin a PDF consisting of independent, one-page HTML layouts.
@@ -165,7 +248,11 @@ impl Engine {
         })
     }
 
-    fn layout_for_render(&self, html: &str) -> Result<(LayoutArtifacts, Option<AnchorMap>)> {
+    fn layout_for_render(
+        &self,
+        html: &str,
+        document: Option<blitz_html::HtmlDocument>,
+    ) -> Result<(LayoutArtifacts, Option<AnchorMap>)> {
         // Pass 1: layout only. `layout_to_drawables` parses the full GCPM
         // context (AssetBundle, `<link>`-loaded stylesheets, inline `<style>`
         // blocks) and reports `needs_pass_two` based on that parsed view, so
@@ -175,7 +262,7 @@ impl Engine {
         // Pass 1 does NOT invoke `render_v2` — its PDF output would be
         // discarded on the 2-pass path (fulgur-6vl0). Mirrors `layout()`'s
         // 2-pass loop; the final PDF serialization happens exactly once.
-        let pass1 = self.layout_to_drawables(html, None)?;
+        let pass1 = self.layout_to_drawables(html, None, None, document)?;
         if !pass1.needs_pass_two {
             return Ok((pass1, None));
         }
@@ -186,7 +273,7 @@ impl Engine {
             collected_anchor_map: anchor_map,
             ..
         } = pass1;
-        let pass2 = self.layout_to_drawables(html, Some(&anchor_map))?;
+        let pass2 = self.layout_to_drawables(html, Some(&anchor_map), None, None)?;
         Ok((pass2, Some(anchor_map)))
     }
 
@@ -210,20 +297,24 @@ impl Engine {
         &self,
         html: &str,
         anchor_map: Option<&AnchorMap>,
+        sheet_count: Option<usize>,
+        document: Option<blitz_html::HtmlDocument>,
     ) -> Result<LayoutArtifacts> {
         // Reject non-finite/non-positive page size or margin values before
         // they reach Blitz parsing below — an unvalidated f32 here can
         // otherwise saturate to e.g. a u32::MAX viewport height.
         self.config.validate()?;
 
-        let html = crate::blitz_adapter::rewrite_marker_content_url_in_html(html);
-
         let combined_css = self
             .assets
             .as_ref()
             .map(|a| a.combined_css())
             .unwrap_or_default();
-        let combined_css = crate::blitz_adapter::rewrite_marker_content_url(&combined_css);
+        let combined_css = if combined_css.contains("::marker") {
+            crate::blitz_adapter::rewrite_marker_content_url(&combined_css)
+        } else {
+            combined_css
+        };
 
         let mut gcpm = crate::gcpm::parser::parse_gcpm(&combined_css);
         let css_to_inject = gcpm.cleaned_css.clone();
@@ -244,7 +335,14 @@ impl Engine {
         // the margin-box renderer, so headers/footers would appear in
         // default browser styles even though their content resolved
         // correctly.
-        let (mut doc, link_gcpm, link_column_css, link_gcpm_by_node) =
+        let (mut doc, link_gcpm, link_column_css, link_gcpm_by_node) = if let Some(doc) = document {
+            (doc, Default::default(), Vec::new(), Vec::new())
+        } else {
+            let html = if html.contains("::marker") {
+                Cow::Owned(crate::blitz_adapter::rewrite_marker_content_url_in_html(html))
+            } else {
+                Cow::Borrowed(html)
+            };
             crate::blitz_adapter::parse_html_with_local_resources_with_link_nodes(
                 &html,
                 self.config.content_width().as_pt().in_px().to_f32(),
@@ -252,7 +350,8 @@ impl Engine {
                 fonts,
                 self.system_fonts,
                 self.base_path.as_deref(),
-            );
+            )
+        };
         gcpm.extend_from(link_gcpm);
 
         // Inline `<style>` blocks in the HTML are parsed by stylo for
@@ -262,6 +361,9 @@ impl Engine {
         // alongside the AssetBundle / link-loaded contexts (fulgur-mq5).
         let inline_gcpm = crate::blitz_adapter::extract_gcpm_from_inline_styles(&doc);
         gcpm.extend_from(inline_gcpm);
+        if self.snap_css_page_margins {
+            crate::gcpm::page_settings::snap_css_page_margins(&mut gcpm.page_settings);
+        }
 
         // Cache the predicate once gcpm is fully populated. It feeds three
         // gates inside this pass (snapshot recording, the bookmark+anchor
@@ -318,6 +420,9 @@ impl Engine {
             resolved_content_width_px,
             resolved_content_height_px,
         );
+        if let Some(assets) = &self.assets {
+            crate::blitz_adapter::set_raster_image_sizes(&mut doc, assets);
+        }
 
         // Build and apply DOM passes
         let mut passes: Vec<Box<dyn crate::blitz_adapter::DomPass>> = Vec::new();
@@ -638,12 +743,20 @@ impl Engine {
         // here so the fragmenter, fixed-element layout, and viewport
         // sizing all share a single content box — see the resolve block
         // up at the start of this function.
-        let mut pagination_geometry = crate::pagination_layout::run_pass_with_break_and_running(
-            doc.deref_mut(),
-            resolved_content_height_px,
-            &column_styles,
-            &running_store,
-        );
+        let sheets = sheet_count.and_then(|count| {
+            crate::pagination_layout::presized_sheet_geometry(
+                &doc, resolved_content_width_px, resolved_content_height_px, count,
+            )
+        });
+        let presized_sheets = sheets.is_some();
+        let mut pagination_geometry = sheets.unwrap_or_else(|| {
+            crate::pagination_layout::run_pass_with_break_and_running(
+                doc.deref_mut(),
+                resolved_content_height_px,
+                &column_styles,
+                &running_store,
+            )
+        });
 
         // fulgur-rpvu: append per-page fragments for every `position:
         // fixed` element so v2's geometry-driven dispatch repeats them
@@ -796,6 +909,7 @@ impl Engine {
             implicit_href_map,
             collected_anchor_map,
             needs_pass_two: needs_anchor_map_for_pass_two,
+            presized_sheets,
         })
     }
 
@@ -864,6 +978,8 @@ impl Engine {
             &implicit_href_map,
             document,
             page_offset,
+            self.media_box_size,
+            self.content_scale,
         )
     }
 
@@ -924,7 +1040,7 @@ impl Engine {
         // Mirror `render`'s 2-pass loop: pass 1 always runs; when it reports
         // `target-*` cross-references, pass 2 re-lays-out with the pass-1
         // AnchorMap so those resolve. Project the final artifacts once.
-        let pass1 = self.layout_to_drawables(html, None)?;
+        let pass1 = self.layout_to_drawables(html, None, None, None)?;
         let artifacts = if pass1.needs_pass_two {
             // Retain only the AnchorMap across passes (as `render`'s loop
             // does — its pass-1 drawables/geometry are dropped when only
@@ -936,7 +1052,7 @@ impl Engine {
                 collected_anchor_map,
                 ..
             } = pass1;
-            self.layout_to_drawables(html, Some(&collected_anchor_map))?
+            self.layout_to_drawables(html, Some(&collected_anchor_map), None, None)?
         } else {
             pass1
         };
@@ -1420,7 +1536,7 @@ pub struct SheetPdfWriter<'a> {
 impl SheetPdfWriter<'_> {
     /// Append a sheet if its independent layout fits on one page.
     pub fn append(&mut self, html: &str) -> Result<bool> {
-        let (artifacts, anchors) = self.engine.layout_for_render(html)?;
+        let (artifacts, anchors) = self.engine.layout_for_render(html, None)?;
         if crate::pagination_layout::implied_page_count(&artifacts.pagination_geometry) > 1 {
             return Ok(false);
         }
@@ -1441,6 +1557,8 @@ impl SheetPdfWriter<'_> {
 
 pub struct EngineBuilder {
     config_builder: ConfigBuilder,
+    media_box_size: Option<PageSize>,
+    content_scale: f32,
     assets: Option<AssetBundle>,
     base_path: Option<PathBuf>,
     template: Option<(String, String)>,
@@ -1448,6 +1566,7 @@ pub struct EngineBuilder {
     serialize_settings: SerializeSettings,
     system_fonts: bool,
     custom_serialize_settings: bool,
+    snap_css_page_margins: bool,
 }
 
 impl EngineBuilder {
@@ -1456,8 +1575,26 @@ impl EngineBuilder {
         self
     }
 
+    /// Set the physical PDF page size independently of the layout size.
+    pub fn media_box_size(mut self, size: PageSize) -> Self {
+        self.media_box_size = Some(size);
+        self
+    }
+
+    /// Scale PDF painting from the top left of each physical page.
+    pub fn content_scale(mut self, scale: f32) -> Self {
+        self.content_scale = scale;
+        self
+    }
+
     pub fn margin(mut self, margin: Margin) -> Self {
         self.config_builder = self.config_builder.margin(margin);
+        self
+    }
+
+    /// Round author CSS `@page` margins to whole CSS pixels.
+    pub fn snap_css_page_margins(mut self, enabled: bool) -> Self {
+        self.snap_css_page_margins = enabled;
         self
     }
 
@@ -1569,6 +1706,8 @@ impl EngineBuilder {
 
         Engine {
             config: self.config_builder.build(),
+            media_box_size: self.media_box_size,
+            content_scale: self.content_scale,
             assets: self.assets,
             base_path: self.base_path,
             template: self.template,
@@ -1576,6 +1715,7 @@ impl EngineBuilder {
             serialize_settings: self.serialize_settings,
             system_fonts: self.system_fonts,
             custom_serialize_settings: self.custom_serialize_settings,
+            snap_css_page_margins: self.snap_css_page_margins,
         }
     }
 }
@@ -1833,7 +1973,7 @@ mod tests {
                 node_id,
                 crate::pagination_layout::PaginationGeometry {
                     fragments: vec![frag_on_page(page_index)],
-                    is_repeat: false,
+                    ..Default::default()
                 },
             );
         }
@@ -1950,7 +2090,7 @@ mod tests {
             p_id,
             crate::pagination_layout::PaginationGeometry {
                 fragments: vec![frag_on_page(2)],
-                is_repeat: false,
+                ..Default::default()
             },
         );
         let map = build_implicit_href_map(&doc, &geometry);

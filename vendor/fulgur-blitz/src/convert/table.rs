@@ -59,6 +59,10 @@ fn convert_table(
         collect_table_cells(doc, child_id, is_thead, ctx, depth, out);
     }
 
+    if !clipping {
+        mark_uniform_collapsed_grid(doc, node, ctx, out);
+    }
+
     if let Some(mark) = mark {
         let descendants: Vec<usize> = out
             .drawn_since(mark)
@@ -67,6 +71,79 @@ fn convert_table(
             .collect();
         if let Some(entry) = out.tables.get_mut(&node.id) {
             entry.clip_descendants = descendants;
+        }
+    }
+}
+
+fn mark_uniform_collapsed_grid(
+    doc: &BaseDocument,
+    table: &Node,
+    ctx: &ConvertContext<'_>,
+    out: &mut crate::drawables::Drawables,
+) {
+    use ::style::computed_values::border_collapse::T as BorderCollapse;
+    use crate::draw_primitives::{BorderStyleValue, CollapsedCellEdges};
+
+    if !table.primary_styles().is_some_and(|style| {
+        style.clone_border_collapse() == BorderCollapse::Collapse
+    }) || !ctx.pagination_geometry.get(&table.id).is_some_and(|geometry| {
+        geometry.fragments.len() == 1 && !geometry.is_repeat
+    }) {
+        return;
+    }
+    let guard = table.layout_children.borrow();
+    let Some(cells) = guard.as_deref() else { return };
+    let Some(first) = cells.first().and_then(|id| out.block_styles.get(id)) else { return };
+    let [border, ..] = first.style.border_widths;
+    let color = first.style.border_color;
+    if border <= Pt::ZERO || color[3] == 0 {
+        return;
+    }
+
+    let half = border.in_px().to_f32();
+    let size = table.unrounded_layout.size;
+    let near = |a: f32, b: f32| (a - b).abs() < 0.02;
+    let (mut x, mut y, mut row_bottom) = (half, half, half);
+    let mut placements = Vec::with_capacity(cells.len());
+    for &id in cells {
+        let Some(node) = doc.get_node(id) else { return };
+        let Some(cell) = out.block_styles.get(&id) else { return };
+        if !cell.visible || cell.opacity != 1.0
+            || cell.style.border_widths != [border; 4]
+            || cell.style.border_styles != [BorderStyleValue::Solid; 4]
+            || cell.style.border_colors.is_some() || cell.style.border_color != color
+            || cell.style.has_radius() || cell.style.has_overflow_clip()
+            || out.transforms.contains_key(&id)
+            || node.element_data().is_none_or(|el| {
+                get_attr(el, "rowspan").is_some() || get_attr(el, "colspan").is_some()
+            })
+        {
+            return;
+        }
+        let layout = node.final_layout;
+        let right = layout.location.x + layout.size.width;
+        let bottom = layout.location.y + layout.size.height;
+        if near(x, half) {
+            row_bottom = bottom;
+        }
+        if !near(x, layout.location.x) || !near(y, layout.location.y) || !near(row_bottom, bottom) {
+            return;
+        }
+        let last_column = near(right + half, size.width);
+        placements.push((id, CollapsedCellEdges {
+            right: last_column,
+            bottom: near(bottom + half, size.height),
+        }));
+        if last_column {
+            x = half;
+            y = bottom;
+        } else {
+            x = right;
+        }
+    }
+    if near(x, half) && near(y + half, size.height) {
+        for (id, edges) in placements {
+            out.block_styles.get_mut(&id).unwrap().style.collapsed_cell_edges = Some(edges);
         }
     }
 }

@@ -153,15 +153,25 @@ fn grpc_options(options: proto::RenderOptions) -> RenderOptions {
             width_mm: size.width_mm,
             height_mm: size.height_mm,
         }),
+        media_box_size: options.media_box_size.map(|size| PaperSize {
+            width_mm: size.width_mm,
+            height_mm: size.height_mm,
+        }),
+        content_scale: options.content_scale.unwrap_or(defaults.content_scale),
         margins: options.margins.map(|margin| PageMargins {
             top_mm: margin.top_mm,
             right_mm: margin.right_mm,
             bottom_mm: margin.bottom_mm,
             left_mm: margin.left_mm,
         }),
+        snap_css_page_margins: options.snap_css_page_margins,
+        max_html_bytes: None,
         footer: options.footer.map(|footer| krabpdf::PageFooter {
             text: footer.text,
             page_number_format: footer.page_number_format,
+            top_inset_mm: footer.top_inset_mm,
+            left_inset_mm: footer.left_inset_mm,
+            right_inset_mm: footer.right_inset_mm,
         }),
     }
 }

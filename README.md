@@ -6,7 +6,7 @@ KrabPdf is an open-source Rust engine for converting HTML and CSS to PDF without
 
 ## Render your first PDF
 
-Download and extract `v0.1.0-alpha.3` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.3/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.3/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
+Download and extract `v0.1.0-alpha.4` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.4/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.4/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
 
 Save this as `hello.html` in the extracted directory.
 

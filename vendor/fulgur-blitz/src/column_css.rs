@@ -481,6 +481,7 @@ fn parse_break_after_value<'i>(
     let ident = input.expect_ident()?.clone();
     match ident.as_ref().to_ascii_lowercase().as_str() {
         "always" | "page" | "left" | "right" | "recto" | "verso" => Ok(BreakAfter::Page),
+        "avoid" | "avoid-page" => Ok(BreakAfter::Avoid),
         "auto" => Ok(BreakAfter::Auto),
         _ => Err(input.new_error(BasicParseErrorKind::QualifiedRuleInvalid)),
     }

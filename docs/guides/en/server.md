@@ -5,7 +5,7 @@ description: Run KrabPdf as an HTTP and gRPC service.
 
 # REST and gRPC server
 
-The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.3)
+The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.4)
 
 You can also start the service from the repository with Rust 1.101 or later.
 
@@ -34,7 +34,7 @@ cargo run --locked -p krabpdf-server --example render_grpc -- \
   http://127.0.0.1:8080 document.html document.pdf
 ```
 
-[Protobuf contract for v0.1.0-alpha.3](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.3/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+[Protobuf contract for v0.1.0-alpha.4](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.4/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
 
 ## Container
 
@@ -47,4 +47,4 @@ For a shared deployment, use a proxy that handles authentication and TLS for RES
 
 ## Limits
 
-In v0.1.0-alpha.3, the HTML limit is 4 MiB. The request body is capped at 8 MiB and the PDF response at 32 MiB. When all workers are busy, new conversions receive HTTP `429` or gRPC `RESOURCE_EXHAUSTED`. Health checks remain available.
+The default HTML limit is 4 MiB. REST accepts `maxHtmlBytes` for static HTML when JavaScript is disabled, within the 8 MiB request body limit. For gRPC, the HTML limit is 4 MiB and the request limit is 8 MiB. Both protocols cap PDF responses at 32 MiB. When all workers are busy, new conversions receive HTTP `429` or gRPC `RESOURCE_EXHAUSTED`. Health checks remain available.

@@ -446,7 +446,7 @@ mod tests {
                         height: 0.0_f32.as_px(),
                     },
                 ],
-                is_repeat: false,
+                ..Default::default()
             },
         );
         assert_eq!(page_for_node(&table, 42), Some(3)); // page_index 2 -> 1-based page 3
@@ -466,7 +466,7 @@ mod tests {
             7,
             PaginationGeometry {
                 fragments: vec![],
-                is_repeat: false,
+                ..Default::default()
             },
         );
         assert_eq!(page_for_node(&table, 7), None);

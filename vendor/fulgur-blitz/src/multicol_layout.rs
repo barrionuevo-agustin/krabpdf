@@ -285,7 +285,7 @@ impl<'a> FulgurLayoutTree<'a> {
             };
             clear_subtree_cache(self.doc, *id);
             taffy::compute_root_layout(self, node_id, available_space);
-            taffy::round_layout(self, node_id);
+            self.doc.round_layout_subtree(node_id);
 
             // `compute_root_layout` resets the subtree root's `location`
             // to (0, 0) because it treats the node as a Taffy root. The
@@ -801,7 +801,7 @@ fn layout_self_inline_root_container(
 ) -> taffy::LayoutOutput {
     // 1. Clone the container's parley layout. Drop the doc borrow before
     //    mutating `tree.geometry` below.
-    let cloned_layout = {
+    let text_layout = {
         let node = tree
             .doc
             .get_node(usize::from(node_id))
@@ -813,7 +813,7 @@ fn layout_self_inline_root_container(
             .inline_layout_data
             .as_ref()
             .expect("Case A predicate guarantees inline_layout_data");
-        text_layout.layout.clone()
+        text_layout
     };
 
     // 2. Re-break at `col_w` and re-align. Alignment is left-as-default
@@ -825,7 +825,7 @@ fn layout_self_inline_root_container(
     //    then apply the container's own `text-align` for rendering — line
     //    break positions are deterministic given identical `max_advance`,
     //    so Task 7's indices match the ones we record here.
-    let mut rebroken = cloned_layout;
+    let mut rebroken = text_layout.layout.clone();
     rebroken.break_all_lines(Some(col_w));
     rebroken.align(
         Some(col_w),
@@ -844,22 +844,7 @@ fn layout_self_inline_root_container(
     // doesn't actually flow into the second column) but content-safe
     // (no glyph or image is dropped).
     if !parley_layout_is_glyph_run_only(&rebroken) {
-        let original_h = {
-            let node = tree
-                .doc
-                .get_node(usize::from(node_id))
-                .expect("Case A predicate guarantees the node exists");
-            let elem = node
-                .element_data()
-                .expect("Case A predicate guarantees element_data");
-            let text_layout = elem
-                .inline_layout_data
-                .as_ref()
-                .expect("Case A predicate guarantees inline_layout_data");
-            crate::blitz_adapter::parley_line_heights(&text_layout.layout)
-                .iter()
-                .sum::<f32>()
-        };
+        let original_h = text_layout.height_for(&text_layout.layout);
         // Single column-group covering column 0; `paragraph_splits`
         // empty so the convert pass skips this container.
         let mut col_heights: Vec<f32> = vec![0.0_f32; n as usize];
@@ -903,7 +888,7 @@ fn layout_self_inline_root_container(
     }
 
     // 3. Per-line heights from the rebroken clone.
-    let line_heights = crate::blitz_adapter::parley_line_heights(&rebroken);
+    let line_heights: Vec<_> = text_layout.line_metrics(&rebroken).map(|line| line.line_height).collect();
     let total_h: f32 = line_heights.iter().sum();
 
     // 4. Per-column budget. For Case A there is exactly one paragraph and
@@ -1126,8 +1111,7 @@ fn layout_column_group(
             .filter(|n| n.flags.is_inline_root())
             .and_then(|n| n.element_data())
             .filter(|e| e.name.local.as_ref() == "p")
-            .and_then(|e| e.inline_layout_data.as_ref())
-            .map(|tl| &tl.layout);
+            .and_then(|e| e.inline_layout_data.as_ref());
 
         match inline_root_layout {
             // fulgur-6q5 Fix 2: also gate on `parley_layout_is_glyph_run_only` —
@@ -1136,8 +1120,8 @@ fn layout_column_group(
             // (`shape_paragraph_glyph_runs` reconstructs `GlyphRun`s only).
             // Fall through to atomic placement instead so the paragraph
             // renders intact in column 0.
-            Some(layout) if size.height > budget && parley_layout_is_glyph_run_only(layout) => {
-                let line_heights = crate::blitz_adapter::parley_line_heights(layout);
+            Some(text_layout) if size.height > budget && parley_layout_is_glyph_run_only(&text_layout.layout) => {
+                let line_heights: Vec<_> = text_layout.line_metrics(&text_layout.layout).map(|line| line.line_height).collect();
                 let first_remainder = (budget - virt_col_y).max(0.0);
                 let remaining_cols = n.saturating_sub(virt_col_idx);
                 let slices = slice_lines_with_first_col_remainder(
@@ -1487,15 +1471,7 @@ fn slice_lines_with_first_col_remainder(
 /// in column 0). Until inline-box reconstruction lands in the convert
 /// path, the fallback is a strict improvement over silent data loss.
 fn parley_layout_is_glyph_run_only(layout: &parley::Layout<blitz_dom::node::TextBrush>) -> bool {
-    for line in layout.lines() {
-        for item in line.items() {
-            match item {
-                parley::PositionedLayoutItem::GlyphRun(_) => continue,
-                parley::PositionedLayoutItem::InlineBox(_) => return false,
-            }
-        }
-    }
-    true
+    !layout.has_atomic_inline_boxes()
 }
 
 /// Linear search for the smallest per-column budget (starting from `total / n`

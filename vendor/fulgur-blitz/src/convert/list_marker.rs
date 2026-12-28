@@ -675,6 +675,7 @@ mod tests {
         // A paragraph that contains only InlineBoxItem items must be skipped
         // entirely — the font search must not crash or return a spurious match.
         let box_item = LineItem::InlineBox(InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 10.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),

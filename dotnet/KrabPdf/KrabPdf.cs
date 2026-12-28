@@ -8,7 +8,12 @@ public sealed record PaperSize(float WidthMm, float HeightMm);
 
 public sealed record PageMargins(float TopMm, float RightMm, float BottomMm, float LeftMm);
 
-public sealed record PageFooter(string Text, string? PageNumberFormat = null);
+public sealed record PageFooter(string Text, string? PageNumberFormat = null)
+{
+    public float? TopInsetMm { get; init; }
+    public float? LeftInsetMm { get; init; }
+    public float? RightInsetMm { get; init; }
+}
 
 public sealed record RenderOptions
 {
@@ -16,7 +21,11 @@ public sealed record RenderOptions
     public string? ReadySelector { get; init; }
     public ulong TimeoutMs { get; init; } = 30_000;
     public PaperSize? PaperSize { get; init; }
+    public PaperSize? MediaBoxSize { get; init; }
+    public float ContentScale { get; init; } = 1.0f;
     public PageMargins? Margins { get; init; }
+    public bool SnapCssPageMargins { get; init; }
+    public int? MaxHtmlBytes { get; init; }
     public PageFooter? Footer { get; init; }
 }
 
@@ -25,16 +34,21 @@ public sealed class KrabPdfException(string message) : Exception(message);
 public static partial class KrabPdf
 {
     private const int MaxHtmlBytes = 4 * 1024 * 1024;
+    private const int MaxStaticHtmlBytes = 16 * 1024 * 1024;
     private const string NativeLibrary = "krabpdf_native";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static Task<byte[]> RenderAsync(string html, RenderOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(html);
-        if (Encoding.UTF8.GetByteCount(html) > MaxHtmlBytes)
+        options ??= new();
+        int limit = options.MaxHtmlBytes ?? MaxHtmlBytes;
+        if (limit <= 0 || limit > (options.JavaScript ? MaxHtmlBytes : MaxStaticHtmlBytes))
+            throw new ArgumentOutOfRangeException(nameof(options), "MaxHtmlBytes exceeds the limit for this rendering mode.");
+        if (Encoding.UTF8.GetByteCount(html) > limit)
             throw new ArgumentOutOfRangeException(nameof(html), "HTML exceeds the input size limit.");
 
-        return Task.Run(() => Render(html, options ?? new(), cancellationToken), cancellationToken);
+        return Task.Run(() => Render(html, options, cancellationToken), cancellationToken);
     }
 
     private static unsafe byte[] Render(string html, RenderOptions options, CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-use crate::config::Config;
+use crate::config::{Config, PageSize};
 use crate::draw_primitives::Canvas;
 use crate::drawables::Drawables;
 use crate::error::{Error, Result};
@@ -50,6 +50,8 @@ pub fn render_v2(
         implicit_href_by_page,
         &mut document,
         0,
+        None,
+        1.0,
     )?;
     finish_pdf(document)
 }
@@ -69,6 +71,8 @@ pub(crate) fn append_pages(
     implicit_href_by_page: &BTreeMap<usize, String>,
     document: &mut krilla::Document,
     page_offset: usize,
+    media_box_size: Option<PageSize>,
+    content_scale: f32,
 ) -> Result<()> {
     let mut bookmark_collector = if config.effective_bookmarks() {
         Some(crate::draw_primitives::BookmarkCollector::new())
@@ -132,7 +136,7 @@ pub(crate) fn append_pages(
             };
             let x_pt = resolved_margin.left.as_pt() + first_frag.x.in_pt();
             let y_pt = resolved_margin.top.as_pt() + body_y_off + first_frag.y.in_pt();
-            dest_registry.record(id.as_str(), x_pt, y_pt);
+            dest_registry.record(id.as_str(), x_pt * content_scale, y_pt * content_scale);
         }
     }
 
@@ -179,10 +183,7 @@ pub(crate) fn append_pages(
     // scales with P. Bucketing collapses that to O(N) build + O(F)
     // dispatch where F is the total fragment count. (fulgur-v1cm)
     //
-    // Iteration order inside each bucket follows `BTreeMap<NodeId, _>`
-    // which is approximately document order, preserving v1 stacking
-    // (parents before children, backgrounds before foregrounds). This
-    // is the same invariant the original loop relied on. Each node is
+    // Each node is
     // inserted at most once per page even when it has multiple
     // fragments on that page — `dispatch_fragment` and the per-fragment
     // arms below already iterate `geom.fragments` themselves and skip
@@ -199,7 +200,8 @@ pub(crate) fn append_pages(
         }
     }
 
-    for (page_idx, page_node_ids) in per_page_node_ids.iter().enumerate() {
+    for (page_idx, page_node_ids) in per_page_node_ids.iter_mut().enumerate() {
+        page_node_ids.sort_by_key(|id| drawables.paint_order.get(id).copied().unwrap_or(usize::MAX));
         let page_num = page_idx + 1;
         // Pass the full `gcpm.page_settings` (including selector
         // rules: `:first`, `:left`, `:right`) so per-page overrides
@@ -215,7 +217,8 @@ pub(crate) fn append_pages(
             config,
             drawables.root_dir_rtl,
         );
-        let settings = krilla::page::PageSettings::from_wh(page_size.width, page_size.height)
+        let output_size = media_box_size.unwrap_or(page_size);
+        let settings = krilla::page::PageSettings::from_wh(output_size.width, output_size.height)
             .ok_or_else(|| Error::PdfGeneration("Invalid page dimensions".into()))?;
         let content_area = resolved_content_area(page_size, resolved_margin);
         let mut page = document.start_page_with(settings);
@@ -224,9 +227,33 @@ pub(crate) fn append_pages(
         }
         body_link_collector.set_current_page(page_idx);
         margin_link_collector.set_current_page(page_idx);
+        let body_clip = if content_scale == f32::from_bits(1.0_f32.to_bits() - 1) {
+            krilla::geom::Rect::from_xywh(
+                content_area.x.to_f32(),
+                content_area.y.to_f32(),
+                content_area.width.to_f32(),
+                content_area.height.to_f32(),
+            )
+            .and_then(|rect| {
+                let mut path = krilla::geom::PathBuilder::new();
+                path.push_rect(rect);
+                path.finish()
+            })
+        } else {
+            None
+        };
         let page_has_margin_box_paint;
         {
             let mut surface = page.surface();
+            if content_scale != 1.0 {
+                let transform = crate::draw_primitives::Affine2D::scale(
+                    content_scale,
+                    content_scale,
+                );
+                surface.push_transform(&transform.to_krilla());
+                body_link_collector.push_transform(transform);
+                margin_link_collector.push_transform(transform);
+            }
             {
                 let mut canvas = crate::draw_primitives::Canvas {
                     surface: &mut surface,
@@ -257,6 +284,14 @@ pub(crate) fn append_pages(
                         resolved_margin.top,
                         None,
                     );
+                }
+                // Chromium clips the page contents after painting the root
+                // background. Keep this clip active through the whole body so
+                // marks on the page-area boundary receive the same coverage.
+                if let Some(clip) = &body_clip {
+                    canvas
+                        .surface
+                        .push_clip_path(clip, &krilla::paint::FillRule::EvenOdd);
                 }
                 // Body bg pre-pass: runs on ALL pages. body's
                 // `layout_size.height` is the full document height (page-0
@@ -312,6 +347,9 @@ pub(crate) fn append_pages(
                     &opacity_wrapped_descendants,
                     page_node_ids,
                 );
+                if body_clip.is_some() {
+                    canvas.surface.pop();
+                }
             }
             // Paint margin boxes after body content so page headers /
             // footers are not hidden by page-filling body backgrounds.
@@ -339,22 +377,23 @@ pub(crate) fn append_pages(
                 anchor_map,
             );
             page_has_margin_box_paint = any_margin_box_painted;
+            if content_scale != 1.0 {
+                surface.pop();
+                body_link_collector.pop_transform();
+                margin_link_collector.pop_transform();
+            }
         }
-        // Body occurrences are clipped to the content area rect ONLY
-        // when at least one `@page` margin box actually painted on
-        // this page — that's the only scenario where a later-painted
-        // margin box could visually cover a body link and leave the
-        // click target out of sync with the visible text. When no
-        // margin box painted, nothing overlays the body layer, and
-        // clipping would drop visible body-drawn page furniture
-        // (`position: fixed; bottom: 0` page numbers, `margin-top`
-        // overflow into the strip, etc.) making it unclickable
-        // without any security benefit. `content_area` is the same
-        // rect the body background clamp and the margin-box renderer
-        // used earlier this iteration — see `resolved_content_area`.
+        // Keep links within the visible body area when a print clip or
+        // later-painted page margin boxes restrict it.
         let raw_body_page = body_link_collector.take_page(page_idx);
-        let body_per_page = if page_has_margin_box_paint {
-            crate::link::clip_body_occurrences_to_content_area(raw_body_page, &content_area)
+        let body_per_page = if body_clip.is_some() || page_has_margin_box_paint {
+            let painted_content_area = crate::draw_primitives::Rect {
+                x: content_area.x * content_scale,
+                y: content_area.y * content_scale,
+                width: content_area.width * content_scale,
+                height: content_area.height * content_scale,
+            };
+            crate::link::clip_body_occurrences_to_content_area(raw_body_page, &painted_content_area)
         } else {
             raw_body_page
         };
@@ -390,7 +429,12 @@ pub(crate) fn append_pages(
     }
 
     if let Some(c) = bookmark_collector {
-        let entries = c.into_entries();
+        let mut entries = c.into_entries();
+        if content_scale != 1.0 {
+            for entry in &mut entries {
+                entry.y_pt = entry.y_pt * content_scale;
+            }
+        }
         if !entries.is_empty() {
             document.set_outline(crate::outline::build_outline(&entries));
         }
@@ -404,8 +448,10 @@ pub(crate) fn append_pages(
 
 pub(crate) fn new_pdf_document(
     config: &Config,
-    serialize_settings: SerializeSettings,
+    mut serialize_settings: SerializeSettings,
 ) -> krilla::Document {
+    serialize_settings.position_fractional_css_sizes = true;
+    serialize_settings.preserve_print_text_transform = true;
     let settings = if config.effective_tagging() {
         SerializeSettings {
             enable_tagging: true,
@@ -432,10 +478,7 @@ pub(crate) fn finish_pdf(document: krilla::Document) -> Result<Vec<u8>> {
 /// fragment)` pair whose fragment is on `page_index` and routes each
 /// to a per-type draw function sourced from `drawables`.
 ///
-/// Iteration is by `BTreeMap<NodeId, _>` order which is approximately
-/// document order (Blitz allocates NodeIds during parse). That keeps
-/// stacking order — backgrounds before foregrounds, parents before
-/// children — consistent with the v1 traversal.
+/// The caller supplies node IDs in layout-tree paint order.
 ///
 /// PR 2 covers `Drawables.images`, `.svgs`, and `.bookmark_anchors`
 /// (first-fragment-only). Subsequent PRs add match arms for the
@@ -1165,12 +1208,8 @@ pub(crate) fn dispatch_fragment(
         draw_table_v2(canvas, table, geom, x_pt, y_pt, frag);
         return;
     }
-    // True when this block / list-item / paragraph spans multiple
-    // pages (the fragmenter recorded one fragment per page slice).
-    // Passed down so `draw_block_inner_paint` can use the per-page
-    // slice height (`frag.height`) instead of `layout_size.height`
-    // — without it, every slice paints the FULL block, which
-    // doubled the callout in `examples/break-inside` (fulgur-bq6i).
+    // Paragraphs and list items use this to distinguish pagination
+    // slices from full copies of repeated content.
     let is_split = geom.is_split();
     // ListItem case: marker + body block + inline-root paragraph
     // share a single opacity group. See `draw_list_item_with_block`
@@ -1246,9 +1285,8 @@ pub(crate) fn dispatch_fragment(
                 x_pt,
                 y_pt,
                 frag,
-                &geom.fragments,
+                geom,
                 page_index,
-                is_split,
                 drawables,
                 geometry,
                 margin_left_pt,
@@ -1271,7 +1309,7 @@ pub(crate) fn dispatch_fragment(
             }
             return;
         }
-        draw_block_v2(canvas, block, x_pt, y_pt, frag, is_split);
+        draw_block_v2(canvas, block, x_pt, y_pt, frag);
     }
     if let Some(img) = drawables.images.get(&node_id) {
         draw_image_v2(canvas, img, x_pt, y_pt);
@@ -1576,7 +1614,14 @@ fn draw_under_transform(
     let ox = x_pt + tx.origin.x.to_f32();
     let oy = y_pt + tx.origin.y.to_f32();
     use crate::draw_primitives::Affine2D;
-    let full = Affine2D::translation(ox.as_pt(), oy.as_pt())
+    // Rotation and skew paint from a pixel-aligned box offset. The
+    // transform origin itself still uses the fractional layout dimensions.
+    let paint_x = if tx.matrix.b != 0.0 || tx.matrix.c != 0.0 {
+        x_pt.as_pt().in_px().to_f32().round().as_px().in_pt().to_f32()
+    } else {
+        x_pt
+    };
+    let full = Affine2D::translation((paint_x + tx.origin.x.to_f32()).as_pt(), oy.as_pt())
         * tx.matrix
         * Affine2D::translation((-ox).as_pt(), (-oy).as_pt());
 
@@ -2722,11 +2767,72 @@ fn draw_image_inner_paint(
     let Some(image) = decode_image_for_v2(entry) else {
         return;
     };
-    let Some(size) = krilla::geom::Size::from_wh(entry.width.to_f32(), entry.height.to_f32())
+    let rect = crate::draw_primitives::Rect {
+        x: x.as_pt(),
+        y: y.as_pt(),
+        width: entry.width,
+        height: entry.height,
+    }
+    .snapped_to_css_pixels();
+    let Some(size) = krilla::geom::Size::from_wh(rect.width.to_f32(), rect.height.to_f32())
     else {
         return;
     };
-    let transform = krilla::geom::Transform::from_translate(x, y);
+    use krilla::geom::Transform;
+    let active = canvas.surface.cur_transform();
+    let scale = active.sx();
+    // Keep the print coordinate transform separate from the image matrix
+    // when the page applies a near-identity compatibility scale. Combining
+    // them loses precision at raster sample boundaries.
+    let separate_print_transform = scale != 1.0
+        && (scale - 1.0).abs() <= f32::EPSILON
+        && active.sy() == scale
+        && active.kx() == 0.0
+        && active.ky() == 0.0;
+    if separate_print_transform {
+        const PRINT_DPI: f32 = 300.0;
+        const FORM_DPI: f32 = 240.0;
+        use krilla::graphic::Graphic;
+        let print_pixels = |value: f32| value * PRINT_DPI / 72.0;
+        let Some(print_size) = krilla::geom::Size::from_wh(
+            print_pixels(size.width()) * scale,
+            print_pixels(size.height()) * scale,
+        ) else {
+            return;
+        };
+        let mut graphic_stream = canvas.surface.stream_builder();
+        {
+            let mut surface = graphic_stream.surface();
+            let placement = Transform::from_translate(
+                print_pixels(rect.x.to_f32() + active.tx() / scale),
+                print_pixels(rect.y.to_f32() + active.ty() / scale),
+            );
+            surface.push_transform(&placement);
+            surface.draw_image(image, print_size);
+            surface.pop();
+        }
+        let graphic = Graphic::new(graphic_stream.finish(), false);
+        // The intermediate form keeps the 300 dpi conversion from rounding
+        // to an exact 0.24 in the serialized PDF matrix.
+        let mut normalized_stream = canvas.surface.stream_builder();
+        {
+            let mut surface = normalized_stream.surface();
+            let normalization = FORM_DPI / PRINT_DPI * scale;
+            surface.push_transform(&Transform::from_scale(normalization, normalization));
+            surface.draw_graphic(graphic);
+            surface.pop();
+        }
+        let graphic = Graphic::new(normalized_stream.finish(), false);
+        let to_points = 72.0 / FORM_DPI / scale;
+        let placement = Transform::from_row(
+            to_points, 0.0, 0.0, to_points, -active.tx() / scale, -active.ty() / scale,
+        );
+        canvas.surface.push_transform(&placement);
+        canvas.surface.draw_graphic(graphic);
+        canvas.surface.pop();
+        return;
+    }
+    let transform = Transform::from_translate(rect.x.to_f32(), rect.y.to_f32());
     canvas.surface.push_transform(&transform);
     canvas.surface.draw_image(image, size);
     canvas.surface.pop();
@@ -2736,10 +2842,12 @@ fn decode_image_for_v2(entry: &crate::drawables::ImageEntry) -> Option<krilla::i
     use crate::image::ImageFormat;
     use krilla::image::Image;
     let data: krilla::Data = entry.image_data.clone().into();
+    // Keep the embedded samples at their original resolution without
+    // requesting an additional interpolation pass from the PDF viewer.
     let image_result = match entry.format {
-        ImageFormat::Png => Image::from_png(data, true),
-        ImageFormat::Jpeg => Image::from_jpeg(data, true),
-        ImageFormat::Gif => Image::from_gif(data, true),
+        ImageFormat::Png => Image::from_png(data, false),
+        ImageFormat::Jpeg => Image::from_jpeg(data, false),
+        ImageFormat::Gif => Image::from_gif(data, false),
     };
     image_result.ok()
 }
@@ -2798,12 +2906,11 @@ fn draw_block_v2(
     x: f32,
     y: f32,
     frag: &crate::pagination_layout::Fragment,
-    is_split: bool,
 ) {
     use crate::draw_primitives::draw_with_opacity;
 
     draw_with_opacity(canvas, entry.opacity, |canvas| {
-        draw_block_inner_paint(canvas, entry, x, y, frag, is_split);
+        draw_block_inner_paint(canvas, entry, x, y, frag);
     });
 }
 
@@ -2874,36 +2981,18 @@ fn draw_block_inner_paint(
     x: f32,
     y: f32,
     frag: &crate::pagination_layout::Fragment,
-    is_split: bool,
 ) {
     let total_width = entry
         .layout_size
         .map(|s| s.width.to_f32())
         .unwrap_or_else(|| frag.width.in_pt().to_f32());
-    // For split blocks (one fragment per page), `frag.height` reports
-    // the per-page slice height. `entry.layout_size.height` always
-    // carries Taffy's full block height, so painting bg / border with
-    // `layout_size` would draw the FULL block on every slice — visible
-    // as a callout-box overflowing page bottom on page 1 AND repeating
-    // full-size on page 2 (fulgur-bq6i: `examples/break-inside`).
-    //
-    // Recover the slice-correct height from `frag.height` when the
-    // dispatcher signals this is a split fragment
-    // (`is_split = geom.fragments.len() > 1`). Using the multi-
-    // fragment signal — not a `frag_h < layout_h` comparison —
-    // avoids spurious flips for single-page blocks where the two
-    // values may differ by 1 ULP after CSS-px → pt conversion
-    // rounding.
-    let total_height = entry
-        .layout_size
-        .map(|s| {
-            if is_split && frag.height > crate::units::Px::ZERO {
-                frag.height.in_pt().to_f32()
-            } else {
-                s.height.to_f32()
-            }
-        })
-        .unwrap_or_else(|| frag.height.in_pt().to_f32());
+    // The page fragment carries both the slice height of split blocks
+    // and the height of boxes whose edges were rounded on the new page.
+    let total_height = if frag.height > crate::units::Px::ZERO {
+        frag.height.in_pt().to_f32()
+    } else {
+        entry.layout_size.map_or(0.0, |size| size.height.to_f32())
+    };
 
     if entry.visible {
         crate::background::draw_box_shadows(canvas, &entry.style, x, y, total_width, total_height);
@@ -3244,9 +3333,8 @@ fn draw_block_with_inner_content(
     x: f32,
     y: f32,
     frag: &crate::pagination_layout::Fragment,
-    fragments: &[crate::pagination_layout::Fragment],
+    placement: &crate::pagination_layout::PaginationGeometry,
     page_index: u32,
-    is_split: bool,
     drawables: &Drawables,
     geometry: &crate::pagination_layout::PaginationGeometryTable,
     margin_left_pt: f32,
@@ -3264,19 +3352,21 @@ fn draw_block_with_inner_content(
     // BlockStyle and add it before recursing.
     let (ix, iy) = block.style.content_inset();
     let inner_x = x + ix;
-    let inner_y = y + iy;
+    let inner_y = y + placement.rebased_content_inset
+        .filter(|_| placement.fragments.len() == 1)
+        .map_or(iy, |inset| inset.in_pt().to_f32());
 
     draw_with_opacity(canvas, block.opacity, |canvas| {
-        draw_block_inner_paint(canvas, block, x, y, frag, is_split);
+        draw_block_inner_paint(canvas, block, x, y, frag);
         if let Some(p) = paragraph {
             draw_paragraph_inner_paint(
                 canvas,
                 p,
                 inner_x,
                 inner_y,
-                fragments,
+                &placement.fragments,
                 page_index,
-                is_split,
+                placement.is_split(),
                 drawables,
                 geometry,
                 margin_left_pt,
@@ -3338,7 +3428,7 @@ fn draw_list_item_with_block(
             draw_list_item_marker_tagged(canvas, list_item, node_id, drawables, x, y);
         }
         if let Some(b) = block {
-            draw_block_inner_paint(canvas, b, x, y, frag, is_split);
+            draw_block_inner_paint(canvas, b, x, y, frag);
         }
         if let Some(p) = paragraph {
             let run_tag_node_id = run_tag_target(drawables, node_id);
@@ -4148,8 +4238,8 @@ impl<'a> MarginBoxRenderer<'a> {
                 continue;
             }
             let render_html = format!(
-                "<html><head><style>{}</style></head><body style=\"margin:0;padding:0;\">{}</body></html>",
-                self.margin_css, html
+                "<html><head><style>{}</style></head><body style=\"margin:0;padding:0;width:{}pt;\">{}</body></html>",
+                self.margin_css, rect.width.to_f32(), html
             );
             let mut render_doc = crate::blitz_adapter::parse_and_layout(
                 &render_html,
@@ -5002,6 +5092,7 @@ mod tests {
     #[test]
     fn para_has_link_runs_inline_box_returns_false() {
         let item = crate::paragraph::InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 10.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),
@@ -5019,6 +5110,7 @@ mod tests {
     /// Build a paragraph carrying one inline box with the given node id.
     fn para_with_inline_box(node_id: Option<usize>) -> crate::drawables::ParagraphEntry {
         let item = crate::paragraph::InlineBoxItem {
+            paint_style: None,
             node_id,
             width: 10.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),
@@ -5275,6 +5367,7 @@ mod tests {
             link: None,
         };
         let inline_box = crate::paragraph::InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 10.0_f32.as_pt(),
             height: 10.0_f32.as_pt(),
@@ -5656,7 +5749,7 @@ mod tests {
         let frag = make_frag_with_height(99.0);
         let geom = crate::pagination_layout::PaginationGeometry {
             fragments: vec![frag.clone()],
-            is_repeat: false,
+            ..Default::default()
         };
         let (w, h) = table_box_size(&entry, &geom, &frag);
         assert!((w - 120.0).abs() < 0.001, "width from layout_size");
@@ -5676,7 +5769,7 @@ mod tests {
         continuation.page_index = 1;
         let geom = crate::pagination_layout::PaginationGeometry {
             fragments: vec![frag.clone(), continuation],
-            is_repeat: false,
+            ..Default::default()
         };
         let (_, h) = table_box_size(&entry, &geom, &frag);
         assert!((h - 30.0).abs() < 0.01, "height = frag.height.in_pt()");
@@ -5689,7 +5782,7 @@ mod tests {
         let frag = make_frag_with_height(40.0);
         let geom = crate::pagination_layout::PaginationGeometry {
             fragments: vec![frag.clone()],
-            is_repeat: false,
+            ..Default::default()
         };
         let (w, h) = table_box_size(&entry, &geom, &frag);
         assert!((w - 150.0).abs() < 0.001, "width falls back to entry.width");
@@ -5712,7 +5805,7 @@ mod tests {
         continuation.page_index = 1;
         let geom = crate::pagination_layout::PaginationGeometry {
             fragments: vec![frag.clone(), continuation],
-            is_repeat: false,
+            ..Default::default()
         };
         let (_, h) = table_box_size(&entry, &geom, &frag);
         assert!(
@@ -5729,7 +5822,7 @@ mod tests {
         let frag = make_frag_with_height(0.0);
         let geom = crate::pagination_layout::PaginationGeometry {
             fragments: vec![frag.clone()],
-            is_repeat: false,
+            ..Default::default()
         };
         let (w, h) = table_box_size(&entry, &geom, &frag);
         assert!((w - 150.0).abs() < 0.001, "width falls back to entry.width");
@@ -6098,6 +6191,7 @@ mod tests {
         let mut d = Drawables::new();
         d.semantics.insert(node_id, make_h1_semantic_entry(None));
         let ib = crate::paragraph::InlineBoxItem {
+            paint_style: None,
             node_id: None,
             width: 50.0_f32.as_pt(),
             height: 20.0_f32.as_pt(),

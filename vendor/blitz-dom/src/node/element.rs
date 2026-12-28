@@ -397,6 +397,8 @@ impl RasterImageData {
 #[derive(Debug, Clone)]
 pub enum ImageData {
     Raster(RasterImageData),
+    /// Dimensions supplied by a renderer that keeps the encoded image separately.
+    IntrinsicSize { width: u32, height: u32 },
     #[cfg(feature = "svg")]
     Svg(Box<usvg::Tree>),
     None,
@@ -482,6 +484,7 @@ impl std::fmt::Debug for SpecialElementData {
             SpecialElementData::Stylesheet(_) => f.write_str("NodeSpecificData::Stylesheet"),
             SpecialElementData::Image(data) => match **data {
                 ImageData::Raster(_) => f.write_str("NodeSpecificData::Image(Raster)"),
+                ImageData::IntrinsicSize { .. } => f.write_str("NodeSpecificData::Image(IntrinsicSize)"),
                 #[cfg(feature = "svg")]
                 ImageData::Svg(_) => f.write_str("NodeSpecificData::Image(Svg)"),
                 ImageData::None => f.write_str("NodeSpecificData::Image(None)"),
@@ -542,6 +545,8 @@ pub struct TextLayout {
     pub text: String,
     pub content_widths: Option<ContentWidths>,
     pub layout: parley::layout::Layout<TextBrush>,
+    pub(crate) integral_normal_metrics: bool,
+    pub(crate) image_line_strut: Option<(f32, f32)>,
 }
 
 impl TextLayout {
@@ -553,6 +558,52 @@ impl TextLayout {
         *self
             .content_widths
             .get_or_insert_with(|| self.layout.calculate_content_widths())
+    }
+
+    pub fn line_metrics<'a>(
+        &self,
+        layout: &'a parley::layout::Layout<TextBrush>,
+    ) -> impl Iterator<Item = parley::layout::LineMetrics> + 'a {
+        let integral = self.integral_normal_metrics;
+        let strut = self.image_line_strut.and_then(|(above, below)| {
+            layout
+                .inline_boxes()
+                .first()
+                .map(|image| (image.height, above, below))
+        });
+        let mut top = 0.0;
+        layout.lines().map(move |line| {
+            let mut metrics = *line.metrics();
+            if let Some((image_height, above, below)) = strut {
+                // Parley rounds the inline box ascent for text painting.
+                // Keep the real image height when sizing the containing line.
+                metrics.baseline = image_height.max(above);
+                metrics.line_height = metrics.baseline + below;
+                metrics.min_coord = 0.0;
+                metrics.max_coord = metrics.line_height;
+            } else if integral {
+                // Keep the normal line advance and its baseline in the
+                // same device-pixel units when stacking lines and boxes.
+                let ascent = metrics.ascent.round();
+                let descent = metrics.descent.round();
+                let leading = metrics.leading.round().max(0.0);
+                metrics.line_height = ascent + descent + leading;
+                let above = (leading * 0.5).floor();
+                metrics.baseline = top + ascent + above;
+                metrics.min_coord = top;
+                top += metrics.line_height;
+                metrics.max_coord = top;
+            }
+            metrics
+        })
+    }
+
+    pub fn height_for(&self, layout: &parley::layout::Layout<TextBrush>) -> f32 {
+        if self.integral_normal_metrics || self.image_line_strut.is_some() {
+            self.line_metrics(layout).map(|line| line.line_height).sum()
+        } else {
+            layout.height()
+        }
     }
 }
 

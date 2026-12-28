@@ -1,5 +1,19 @@
 use crate::config::{Config, Margin, PageSize};
 use crate::gcpm::{PageSettingsRule, PageSizeDecl, PartialMargin};
+use crate::units::F32Units;
+
+/// Snap CSS page margins to the CSS pixel grid. Only specified sides are
+/// altered, so the cascade still inherits exact programmatic margins.
+pub fn snap_css_page_margins(rules: &mut [PageSettingsRule]) {
+    let snap = |value: f32| value.as_pt().in_px().to_f32().round().as_px().in_pt().to_f32();
+    for rule in rules {
+        let margin = &mut rule.margin;
+        margin.top = margin.top.map(snap);
+        margin.right = margin.right.map(snap);
+        margin.bottom = margin.bottom.map(snap);
+        margin.left = margin.left.map(snap);
+    }
+}
 
 /// Map a CSS page-size keyword (case-insensitive) to a [`PageSize`].
 ///

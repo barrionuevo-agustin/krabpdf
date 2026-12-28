@@ -1,14 +1,15 @@
 [package]
 name = "krabpdf-native"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
 publish = false
 
 [features]
-default = ["cached-default-stylesheet", "single-sheet-writer"]
+default = ["cached-default-stylesheet", "incremental-layout", "single-sheet-writer"]
 cached-default-stylesheet = ["krabpdf/cached-default-stylesheet"]
+incremental-layout = ["krabpdf/incremental-layout"]
 single-sheet-writer = ["krabpdf/single-sheet-writer"]
 
 [lib]

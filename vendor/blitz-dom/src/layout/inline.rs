@@ -1,5 +1,5 @@
 use parley::AlignmentOptions;
-use style::computed_values::text_wrap_mode::T as TextWrapMode;
+use style::{computed_values::text_wrap_mode::T as TextWrapMode, values::computed::CSSPixelLength};
 use taffy::{
     AvailableSpace, LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, Position,
     ResolveOrZero as _, Size, compute_leaf_layout,
@@ -7,6 +7,20 @@ use taffy::{
 
 use super::resolve_calc_value;
 use crate::BaseDocument;
+
+const INLINE_MARGIN: u64 = 1 << 63;
+
+pub(super) fn inline_margin_id(node_id: usize, right: bool) -> u64 {
+    INLINE_MARGIN | ((node_id as u64) << 1) | u64::from(right)
+}
+
+fn inline_margin_box(id: u64) -> Option<(usize, bool)> {
+    (id & INLINE_MARGIN != 0).then(|| (((id & !INLINE_MARGIN) >> 1) as usize, id & 1 != 0))
+}
+
+fn round_intrinsic_width(width: f32, scale: f32) -> f32 {
+    (width / scale * 64.0).ceil() / 64.0 * scale
+}
 
 impl BaseDocument {
     pub(crate) fn compute_inline_layout(
@@ -40,7 +54,15 @@ impl BaseDocument {
                     return Size::ZERO;
                 }
 
-                // Compute size of inline boxes
+                let padding = style.padding.resolve_or_zero(inputs.parent_size, resolve_calc_value);
+                let border = style.border.resolve_or_zero(inputs.parent_size, resolve_calc_value);
+                let container_pb = padding + border;
+                let inline_basis = inputs.known_dimensions.width
+                    .map(|w| w - container_pb.horizontal_components().sum())
+                    .or_else(|| available_space.width.into_option())
+                    .unwrap_or(0.0).max(0.0);
+
+                // Compute size of inline boxes and the margins of text spans.
                 let child_inputs = taffy::tree::LayoutInput {
                     known_dimensions: Size::NONE,
                     available_space,
@@ -48,6 +70,18 @@ impl BaseDocument {
                     ..inputs
                 };
                 for ibox in inline_layout.layout.inline_boxes_mut() {
+                    if let Some((id, right)) = inline_margin_box(ibox.id) {
+                        use ::style::values::generics::length::GenericMargin;
+                        ibox.width = self.nodes[id].primary_styles().map_or(0.0, |style| {
+                            let margins = style.get_margin();
+                            let margin = if right { &margins.margin_right } else { &margins.margin_left };
+                            match margin {
+                                GenericMargin::LengthPercentage(length) => length.resolve(CSSPixelLength::new(inline_basis)).px() * scale,
+                                _ => 0.0,
+                            }
+                        });
+                        continue;
+                    }
                     let style = &self.nodes[ibox.id as usize].style;
                     let margin = style
                         .margin
@@ -64,13 +98,6 @@ impl BaseDocument {
                 }
 
                 // Determine width
-                let padding = style
-                    .padding
-                    .resolve_or_zero(inputs.parent_size, resolve_calc_value);
-                let border = style
-                    .border
-                    .resolve_or_zero(inputs.parent_size, resolve_calc_value);
-                let container_pb = padding + border;
                 let pbw = container_pb.horizontal_components().sum() * scale;
 
                 let width = inputs
@@ -95,8 +122,8 @@ impl BaseDocument {
                             AvailableSpace::Definite(limit) => {
                                 (limit * scale).min(content_sizes.max).max(min_content)
                             }
-                        }
-                        .ceil();
+                        };
+                        let computed_width = round_intrinsic_width(computed_width, scale);
                         let style_width = style
                             .size
                             .width
@@ -137,8 +164,8 @@ impl BaseDocument {
                     layout.layout.break_all_lines(line_width);
 
                     return taffy::Size {
-                        width: width.ceil() / scale,
-                        height: layout.layout.height() / scale,
+                        width: round_intrinsic_width(width, scale) / scale,
+                        height: layout.height_for(&layout.layout) / scale,
                     };
                 }
 
@@ -174,9 +201,12 @@ impl BaseDocument {
                 );
 
                 // Store sizes and positions of inline boxes
-                for line in inline_layout.layout.lines() {
+                for (line, metrics) in inline_layout.layout.lines().zip(inline_layout.line_metrics(&inline_layout.layout)) {
+                    let baseline_shift = (metrics.baseline - line.metrics().baseline) / scale;
                     for item in line.items() {
-                        if let parley::layout::PositionedLayoutItem::InlineBox(ibox) = item {
+                        if let parley::layout::PositionedLayoutItem::InlineBox(ibox) = item
+                            && inline_margin_box(ibox.id).is_none()
+                        {
                             let node = &mut self.nodes[ibox.id as usize];
                             let padding = node
                                 .style
@@ -251,7 +281,7 @@ impl BaseDocument {
                                 layout.location.x =
                                     (ibox.x / scale) + margin.left + container_pb.left;
                                 layout.location.y =
-                                    (ibox.y / scale) + margin.top + container_pb.top;
+                                    (ibox.y / scale) + baseline_shift + margin.top + container_pb.top;
                                 layout.padding = padding; //.map(|p| p / scale);
                                 layout.border = border; //.map(|p| p / scale);
                             }
@@ -266,8 +296,8 @@ impl BaseDocument {
                 // println!("\n");
 
                 inputs.known_dimensions.unwrap_or(taffy::Size {
-                    width: inline_layout.layout.width().ceil() / scale,
-                    height: inline_layout.layout.height() / scale,
+                    width: round_intrinsic_width(inline_layout.layout.width(), scale) / scale,
+                    height: inline_layout.height_for(&inline_layout.layout) / scale,
                 })
             },
         );

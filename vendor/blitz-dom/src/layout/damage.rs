@@ -1,5 +1,5 @@
 use crate::NON_INCREMENTAL;
-use crate::node::NodeFlags;
+use crate::node::{NodeFlags, SpecialElementData};
 use crate::{BaseDocument, net::ImageHandler, node::BackgroundImageData, util::ImageType};
 use blitz_traits::net::Request;
 use style::properties::ComputedValues;
@@ -10,6 +10,38 @@ use style::values::generics::image::Image as StyloImage;
 use style::values::specified::align::AlignFlags;
 use style::values::specified::box_::DisplayInside;
 use style::values::specified::box_::DisplayOutside;
+use taffy::{CompactLength, LengthPercentage, LengthPercentageAuto};
+
+use super::css_layout_length;
+
+pub(super) fn quantize_box_spacing(style: &mut taffy::Style<style::Atom>) {
+    for offset in [
+        &mut style.margin.top,
+        &mut style.margin.right,
+        &mut style.margin.bottom,
+        &mut style.margin.left,
+        &mut style.inset.top,
+        &mut style.inset.right,
+        &mut style.inset.bottom,
+        &mut style.inset.left,
+    ] {
+        let length = offset.into_raw();
+        if length.tag() == CompactLength::LENGTH_TAG {
+            *offset = LengthPercentageAuto::length(css_layout_length(length.value()));
+        }
+    }
+    for padding in [
+        &mut style.padding.top,
+        &mut style.padding.right,
+        &mut style.padding.bottom,
+        &mut style.padding.left,
+    ] {
+        let length = padding.into_raw();
+        if length.tag() == CompactLength::LENGTH_TAG {
+            *padding = LengthPercentage::length(css_layout_length(length.value()));
+        }
+    }
+}
 
 pub(crate) const CONSTRUCT_BOX: RestyleDamage =
     RestyleDamage::from_bits_retain(0b_0000_0000_0001_0000);
@@ -198,6 +230,18 @@ pub(crate) fn compute_layout_damage(old: &ComputedValues, new: &ComputedValues) 
             return true;
         }
 
+        if new.clone_display().outside() == DisplayOutside::Inline
+            && new.clone_display().inside() == DisplayInside::Flow
+        {
+            let old_margin = old.get_margin();
+            let new_margin = new.get_margin();
+            if old_margin.margin_left != new_margin.margin_left
+                || old_margin.margin_right != new_margin.margin_right
+            {
+                return true;
+            }
+        }
+
         let old_text = old.get_inherited_text();
         let new_text = new.get_inherited_text();
         if !std::ptr::eq(old_text, new_text)
@@ -261,6 +305,14 @@ impl BaseDocument {
     pub fn flush_styles_to_layout(&mut self, node_id: usize) {
         let doc_id = self.id();
         let clear_cache = NON_INCREMENTAL || !self.incremental_layout;
+        let uniform_cell_border = self.nodes[node_id]
+            .layout_parent
+            .get()
+            .and_then(|id| self.nodes[id].element_data())
+            .and_then(|element| match &element.special_data {
+                SpecialElementData::TableRoot(table) => table.uniform_cell_border,
+                _ => None,
+            });
 
         let display = {
             let node = self.nodes.get_mut(node_id).unwrap();
@@ -275,7 +327,15 @@ impl BaseDocument {
             };
 
             // if damage.intersects(RestyleDamage::RELAYOUT | CONSTRUCT_BOX) {
+            let previous_border = node.style.border;
             node.style = stylo_taffy::to_taffy_style(style);
+            quantize_box_spacing(&mut node.style);
+            if let Some(border) = uniform_cell_border {
+                node.style.border = taffy::Rect { top: border, right: border, bottom: border, left: border };
+            }
+            if node.style.border != previous_border {
+                node.cache.clear();
+            }
             node.display_constructed_as = style.clone_display();
             // }
 

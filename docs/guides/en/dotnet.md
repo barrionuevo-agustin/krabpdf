@@ -5,10 +5,10 @@ description: Render HTML from .NET with the native KrabPdf engine.
 
 # NuGet and .NET
 
-The [KrabPdf NuGet package](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.3) requires .NET 8 or later. This alpha includes the native renderer for Windows x64 and Linux x64 with glibc. Install it from your project directory.
+The [KrabPdf NuGet package](https://www.nuget.org/packages/KrabPdf/0.1.0-alpha.4) requires .NET 8 or later. It includes the native renderer for Windows x64 and Linux x64 with glibc or musl (Alpine). Install it from your project directory.
 
 ```shell
-dotnet add package KrabPdf --version 0.1.0-alpha.3
+dotnet add package KrabPdf --version 0.1.0-alpha.4
 ```
 
 `RenderAsync` takes the full HTML document and returns the PDF bytes.

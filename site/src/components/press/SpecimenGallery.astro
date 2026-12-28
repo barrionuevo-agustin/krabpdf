@@ -5,7 +5,6 @@ import { getSpecimens } from './specimens';
 
 const { locale } = Astro.props as { locale: Locale };
 const text = textFor(locale);
-const base = import.meta.env.BASE_URL;
 const specimens = getSpecimens(locale);
 const featured = ['informe', 'etiqueta'];
 const ordered = [
@@ -15,20 +14,20 @@ const ordered = [
 ---
 
 <ul class="specimen-gallery">
-  {ordered.map(({ id, title, description, format }) => (
+  {ordered.map(({ id, filename, title, description, format, pdf, preview, source }) => (
     <li class="specimen-tile" id={`specimen-tab-${id}`}>
-      <a class="specimen-preview" href={`${base}specimen-pdfs/${id}.pdf`}
-        aria-label={text(`Abrir PDF · ${title}`, `Open PDF · ${title} (Spanish)`)}>
-        <img src={`${base}specimen-previews/${id}.webp`} alt="" width="640" height="906" loading="lazy" decoding="async" />
+      <a class="specimen-preview" href={pdf}
+        aria-label={text(`Abrir PDF · ${title}`, `Open PDF · ${title}`)}>
+        <img src={preview} alt="" width="640" height="906" loading="lazy" decoding="async" />
         <span class="specimen-open" aria-hidden="true"><ArrowUpRight size={17} strokeWidth={1.7} /></span>
       </a>
       <div class="specimen-info">
-        <h3><a href={`${base}specimen-pdfs/${id}.pdf`}>{title}</a></h3>
+        <h3><a href={pdf}>{title}</a></h3>
         <p>{description}</p>
         <div class="specimen-meta">
           <span>{format}</span>
-          <a href={`${base}specimen-source/${id}.html`} download={`${id}.html`}
-            aria-label={text(`Descargar HTML y CSS · ${title}`, `Download HTML and CSS · ${title} (Spanish)`)}>
+          <a href={source} download={`${filename}.html`}
+            aria-label={text(`Descargar HTML y CSS · ${title}`, `Download HTML and CSS · ${title}`)}>
             <CodeXml size={15} strokeWidth={1.6} aria-hidden="true" /> HTML + CSS
           </a>
         </div>

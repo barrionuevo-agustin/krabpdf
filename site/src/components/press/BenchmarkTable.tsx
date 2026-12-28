@@ -141,7 +141,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
         <div className="benchmark-notes">
           <a href={guidePath(locale, 'rendimiento')}>{text('Metodología y datos', 'Method and data')} <ArrowUpRight size={15} aria-hidden="true" /></a>
           <a href={`#specimen-tab-${document}`}>{text('Ver en el Specimen Book', 'View in the Specimen Book')} <ArrowUpRight size={15} aria-hidden="true" /></a>
-          <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML')} <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href={`${import.meta.env.BASE_URL}specimen-source/${document}.html`}>{text('HTML de la prueba', 'Benchmark HTML (Spanish)')} <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
       </div>
     </div>

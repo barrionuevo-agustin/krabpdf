@@ -2,7 +2,9 @@ import invoiceFont from '@fontsource-variable/source-serif-4/files/source-serif-
 import reportFont from '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2?inline';
 import labelFont from '@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2?inline';
 import monoFont from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?inline';
-import type { PrintDocument } from './specimens';
+import type { APIRoute } from 'astro';
+import type { Locale } from '../../i18n';
+import { getSpecimens, type PrintDocument } from './specimens';
 
 const paperFonts = {
   'Source Serif 4': { url: invoiceFont, weights: '200 900' },
@@ -27,3 +29,14 @@ export function previewDocument({ html, css, font, locale }: PrintDocument) {
   ${styles}
 </style></head><body>${html}</body></html>`;
 }
+
+export function specimenSourcePaths(locale: Locale) {
+  return getSpecimens(locale).map(({ filename, document }) => ({
+    params: { id: filename },
+    props: { document },
+  }));
+}
+
+export const serveSpecimenSource: APIRoute = ({ props }) => new Response(previewDocument(props.document), {
+  headers: { 'Content-Type': 'text/html; charset=utf-8' },
+});

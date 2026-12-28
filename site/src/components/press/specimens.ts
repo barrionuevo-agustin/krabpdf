@@ -505,12 +505,12 @@ footer {
 };
 
 const specimens = [
-  { id: 'factura', title: { es: 'Factura editorial', en: 'Editorial invoice' }, description: { es: 'Tipografía editorial, importes alineados y separadores de tinta fina.', en: 'Editorial typography, aligned amounts, and fine rules.' }, document: invoice },
-  { id: 'informe', title: { es: 'Reporte financiero', en: 'Financial report' }, description: { es: 'Indicadores trimestrales con un gráfico SVG vectorial.', en: 'Quarterly metrics and a vector SVG chart.' }, document: report },
-  { id: 'etiqueta', title: { es: 'Etiqueta logística', en: 'Shipping label' }, description: { es: 'Etiqueta de 100 × 150 mm con código de barras Code 39 en SVG.', en: 'A 100 × 150 mm label with a Code 39 barcode in SVG.' }, document: logistics, format: 'A4 · 100 × 150 mm' },
-  { id: 'ficha', title: { es: 'Ficha técnica', en: 'Technical datasheet' }, description: { es: 'Plano vectorial con cotas, material y tolerancia de fabricación.', en: 'A vector drawing with dimensions, material, and manufacturing tolerance.' }, document: technicalSheet },
-  { id: 'proyecto', title: { es: 'Plan de proyecto', en: 'Project plan' }, description: { es: 'Cronograma de cuatro semanas desde el concepto hasta la preimpresión.', en: 'A four-week schedule from concept through prepress.' }, document: projectPlan },
-  { id: 'certificado', title: { es: 'Certificado', en: 'Certificate' }, description: { es: 'Constancia de participación con sello, folio y fecha de emisión.', en: 'A certificate of participation with a seal, reference number, and issue date.' }, document: certificate },
+  { id: 'factura', englishFilename: 'invoice', title: { es: 'Factura editorial', en: 'Editorial invoice' }, description: { es: 'Tipografía editorial, importes alineados y separadores de tinta fina.', en: 'Editorial typography, aligned amounts, and fine rules.' }, document: invoice },
+  { id: 'informe', englishFilename: 'financial-report', title: { es: 'Reporte financiero', en: 'Financial report' }, description: { es: 'Indicadores trimestrales con un gráfico SVG vectorial.', en: 'Quarterly metrics and a vector SVG chart.' }, document: report },
+  { id: 'etiqueta', englishFilename: 'shipping-label', title: { es: 'Etiqueta logística', en: 'Shipping label' }, description: { es: 'Etiqueta de 100 × 150 mm con código de barras Code 39 en SVG.', en: 'A 100 × 150 mm label with a Code 39 barcode in SVG.' }, document: logistics, format: 'A4 · 100 × 150 mm' },
+  { id: 'ficha', englishFilename: 'technical-datasheet', title: { es: 'Ficha técnica', en: 'Technical datasheet' }, description: { es: 'Plano vectorial con cotas, material y tolerancia de fabricación.', en: 'A vector drawing with dimensions, material, and manufacturing tolerance.' }, document: technicalSheet },
+  { id: 'proyecto', englishFilename: 'project-plan', title: { es: 'Plan de proyecto', en: 'Project plan' }, description: { es: 'Cronograma de cuatro semanas desde el concepto hasta la preimpresión.', en: 'A four-week schedule from concept through prepress.' }, document: projectPlan },
+  { id: 'certificado', englishFilename: 'certificate', title: { es: 'Certificado', en: 'Certificate' }, description: { es: 'Constancia de participación con sello, folio y fecha de emisión.', en: 'A certificate of participation with a seal, reference number, and issue date.' }, document: certificate },
 ] as const;
 
 export const specimenCount = specimens.length;
@@ -520,11 +520,20 @@ function printDocument({ html, css, font }: DocumentTemplate, locale: Locale): P
 }
 
 export function getSpecimens(locale: Locale) {
-  return specimens.map(specimen => ({
-    id: specimen.id,
-    title: specimen.title[locale],
-    description: specimen.description[locale],
-    format: 'format' in specimen ? specimen.format : textFor(locale)('A4 · 01 página', 'A4 · 01 page'),
-    document: printDocument(specimen.document, locale),
-  }));
+  const base = import.meta.env.BASE_URL;
+  return specimens.map(specimen => {
+    const filename = locale === 'en' ? specimen.englishFilename : specimen.id;
+    const path = locale === 'en' ? `en/${filename}` : filename;
+    return {
+      id: specimen.id,
+      filename,
+      title: specimen.title[locale],
+      description: specimen.description[locale],
+      format: 'format' in specimen ? specimen.format : textFor(locale)('A4 · 01 página', 'A4 · 01 page'),
+      document: printDocument(specimen.document, locale),
+      pdf: `${base}specimen-pdfs/${path}.pdf`,
+      preview: `${base}specimen-previews/${path}.webp`,
+      source: `${base}specimen-source/${path}.html`,
+    };
+  });
 }

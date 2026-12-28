@@ -6,7 +6,6 @@ import '../../styles/registration-press.css';
 
 const { locale } = Astro.props as { locale: Locale };
 const text = textFor(locale);
-const base = import.meta.env.BASE_URL;
 const specimens = getSpecimens(locale);
 const sequence = ['factura', 'informe', 'etiqueta'];
 const proofs = sequence.flatMap(id => specimens.filter(specimen => specimen.id === id));
@@ -30,7 +29,7 @@ const proofs = sequence.flatMap(id => specimens.filter(specimen => specimen.id =
       <div class="registration-stage" data-registration-stage aria-hidden="true">
         <div class="registration-guides"></div>
         <div class="registration-bed">
-          {proofs.map(({ id }, index) => (
+          {proofs.map(({ id, preview }, index) => (
             <div class="registration-sheet" data-registration-sheet data-specimen={id} data-resting={index === 0 ? '' : undefined}>
               <div class="registration-layout">
                 <span class="registration-layout-masthead"></span>
@@ -38,7 +37,7 @@ const proofs = sequence.flatMap(id => specimens.filter(specimen => specimen.id =
                 <span class="registration-layout-fields"></span>
                 <span class="registration-layout-content"></span>
               </div>
-              <img src={`${base}specimen-previews/${id}.webp`} alt=""
+              <img src={preview} alt=""
                 width="640" height="906" fetchpriority={index === 0 ? 'high' : undefined} decoding="async" />
             </div>
           ))}
@@ -53,11 +52,11 @@ const proofs = sequence.flatMap(id => specimens.filter(specimen => specimen.id =
 
     <figcaption class="registration-caption">
       <ul class="registration-proofs" role="list">
-        {proofs.map(({ id, title }, index) => (
+        {proofs.map(({ title, pdf }, index) => (
           <li>
-            <a class="registration-link" href={`${base}specimen-pdfs/${id}.pdf`}
+            <a class="registration-link" href={pdf}
               aria-current={index === 0 ? 'true' : undefined}
-              aria-label={text(`Abrir PDF · ${title}`, `Open PDF · ${title} (Spanish)`)}>
+              aria-label={text(`Abrir PDF · ${title}`, `Open PDF · ${title}`)}>
               {title} <ArrowUpRight size={13} aria-hidden="true" />
             </a>
           </li>

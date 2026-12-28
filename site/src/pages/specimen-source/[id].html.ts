@@ -1,12 +1,5 @@
-import type { APIRoute, GetStaticPaths } from 'astro';
-import { previewDocument } from '../../components/press/specimen-html';
-import { getSpecimens } from '../../components/press/specimens';
+import type { GetStaticPaths } from 'astro';
+import { serveSpecimenSource, specimenSourcePaths } from '../../components/press/specimen-html';
 
-export const getStaticPaths: GetStaticPaths = () => getSpecimens('es').map(specimen => ({
-  params: { id: specimen.id },
-  props: { document: specimen.document },
-}));
-
-export const GET: APIRoute = ({ props }) => new Response(previewDocument(props.document), {
-  headers: { 'Content-Type': 'text/html; charset=utf-8' },
-});
+export const getStaticPaths: GetStaticPaths = () => specimenSourcePaths('es');
+export const GET = serveSpecimenSource;

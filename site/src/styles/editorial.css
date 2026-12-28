@@ -55,18 +55,14 @@ code, pre { font-family: var(--mono); }
   min-height: 67px;
   border-bottom: 1px solid var(--ink);
 }
-.editorial-wordmark {
-  display: inline-flex;
+.editorial-wordmark img { display: block; width: 100%; height: auto; }
+.editorial-brand {
+  display: grid;
+  justify-self: start;
   align-items: center;
-  gap: .05em;
-  font-family: var(--display-serif);
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: -.055em;
-  white-space: nowrap;
+  width: clamp(128px, 16vw, 187px);
+  min-height: 44px;
 }
-.editorial-wordmark img { display: block; flex: none; width: 1em; height: auto; }
-.editorial-brand { justify-self: start; min-height: 44px; font-size: clamp(1.65rem, 3.1vw, 2.45rem); }
 .editorial-nav, .editorial-tools { display: flex; align-items: center; gap: clamp(12px, 2.65vw, 35px); }
 .editorial-tools { gap: clamp(8px, 1.4vw, 18px); }
 .editorial-nav a, .editorial-tools a, .editorial-footer-bar a, .editorial-link {
@@ -328,13 +324,9 @@ code, pre { font-family: var(--mono); }
 .editorial-footer-bar a { font-weight: 480; }
 .editorial-footer-bar a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .editorial-footer a:focus-visible { outline-color: var(--rose); }
-.editorial-footer > .editorial-wrap { container-type: inline-size; }
 .editorial-footer-mark {
-  display: flex;
-  justify-content: center;
-  padding-block: .07em;
-  font-size: 19vw;
-  font-size: 21cqi;
+  display: block;
+  padding-block: clamp(8px, 1.4vw, 20px);
 }
 
 @media (max-width: 55rem) {
@@ -343,10 +335,13 @@ code, pre { font-family: var(--mono); }
   .editorial-section-heading h2 { font-size: clamp(2.15rem, 5vw, 4.5rem); }
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 45rem) {
   .editorial-nav-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-top: 3px; }
   .editorial-nav { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
   .editorial-nav a { font-size: .8125rem; }
+}
+
+@media (max-width: 40rem) {
   .editorial-hero, .editorial-split, .editorial-specimens .editorial-section-heading { grid-template-columns: minmax(0, 1fr); }
   .editorial-hero { padding-top: 12px; }
   .editorial-hero-copy { padding-bottom: 8px; }

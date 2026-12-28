@@ -126,7 +126,7 @@ export default function BenchmarkTable({ data, locale }: { data: BenchmarkReport
                     <td key={key} data-chart={metric === key ? '' : undefined}>
                       <div className="bench-figure">
                         <span>{numbers.format(measurement[key])}</span>
-                        <div className="bench-track" aria-hidden="true"><span style={{ width: metric === key ? `${100 * measurement[key] / maximum}%` : '0%' }} /></div>
+                        <div className="bench-track" aria-hidden="true"><span style={{ transform: `scaleX(${metric === key ? measurement[key] / maximum : 0})` }} /></div>
                       </div>
                     </td>
                   ))}

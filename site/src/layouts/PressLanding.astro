@@ -56,12 +56,14 @@ const copy = {
     <RegistrationPress locale={locale} />
   </section>
 
-  <section class="editorial-wrap editorial-section editorial-split" id="rendimiento" aria-labelledby="benchmark-title">
-    <header class="editorial-section-heading">
-      <h2 id="benchmark-title">{copy.benchmarks[0]}<br />{copy.benchmarks[1]}</h2>
-      <p>{copy.benchmarksDetail} {copy.benchmarkDateLabel} <time datetime={benchmarkReport.run_utc}>{benchmarkDate}</time>.</p>
-    </header>
-    <div id="carga-linux"><BenchmarkTable client:visible data={benchmarkSummary} locale={locale} /></div>
+  <section class="editorial-benchmarks" id="rendimiento" aria-labelledby="benchmark-title">
+    <div class="editorial-wrap editorial-section editorial-split">
+      <header class="editorial-section-heading">
+        <h2 id="benchmark-title">{copy.benchmarks[0]}<br />{copy.benchmarks[1]}</h2>
+        <p>{copy.benchmarksDetail} {copy.benchmarkDateLabel} <time datetime={benchmarkReport.run_utc}>{benchmarkDate}</time>.</p>
+      </header>
+      <div id="carga-linux"><BenchmarkTable client:visible data={benchmarkSummary} locale={locale} /></div>
+    </div>
   </section>
 
   <section class="editorial-wrap editorial-section editorial-specimens" id="specimens" aria-labelledby="specimen-title">

@@ -519,8 +519,6 @@ function printDocument({ html, css, font }: DocumentTemplate, locale: Locale): P
   return { html: html(textFor(locale)), css, font, locale };
 }
 
-export const getInvoice = (locale: Locale) => printDocument(invoice, locale);
-
 export function getSpecimens(locale: Locale) {
   return specimens.map(specimen => ({
     id: specimen.id,

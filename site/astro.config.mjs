@@ -12,6 +12,7 @@ export default defineConfig({
   trailingSlash: 'always',
   output: 'static',
   integrations: [react()],
+  markdown: { shikiConfig: { theme: 'github-light' } },
   redirects: {
     '/en': base,
     ...Object.fromEntries(englishGuideSlugs.map(slug => [`/en/docs/${slug}`, `${base}docs/${slug}/`])),

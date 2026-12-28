@@ -12,19 +12,18 @@ interface TabListProps<T extends string> {
   label: string;
   prefix: string;
   className: string;
-  vertical?: boolean;
 }
 
-export default function TabList<T extends string>({ tabs, active, onChange, label, prefix, className, vertical }: TabListProps<T>) {
+export default function TabList<T extends string>({ tabs, active, onChange, label, prefix, className }: TabListProps<T>) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let target: number;
     switch (event.key) {
-      case vertical ? 'ArrowUp' : 'ArrowLeft':
+      case 'ArrowLeft':
         target = (index - 1 + tabs.length) % tabs.length;
         break;
-      case vertical ? 'ArrowDown' : 'ArrowRight':
+      case 'ArrowRight':
         target = (index + 1) % tabs.length;
         break;
       case 'Home':
@@ -43,7 +42,7 @@ export default function TabList<T extends string>({ tabs, active, onChange, labe
   }
 
   return (
-    <div className={className} role="tablist" aria-label={label} aria-orientation={vertical ? 'vertical' : undefined}>
+    <div className={className} role="tablist" aria-label={label}>
       {tabs.map(({ id, label: tabLabel }, index) => (
         <button key={id} type="button" role="tab" ref={button => { buttons.current[index] = button; }}
           id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`} aria-selected={active === id}

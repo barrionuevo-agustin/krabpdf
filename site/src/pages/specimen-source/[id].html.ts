@@ -1,5 +1,5 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
-import { previewDocument } from '../../components/press/Paper';
+import { previewDocument } from '../../components/press/specimen-html';
 import { getSpecimens } from '../../components/press/specimens';
 
 export const getStaticPaths: GetStaticPaths = () => getSpecimens('es').map(specimen => ({

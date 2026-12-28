@@ -1,13 +1,11 @@
-import { Check, Copy, Terminal, X } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { textFor, type Locale } from '../../i18n';
 
 interface CopyButtonProps {
   value: string;
   label: string;
-  variant?: 'command';
   locale: Locale;
-  onCopied?: () => void;
 }
 
 function copyWithSelection(value: string) {
@@ -27,7 +25,7 @@ function copyWithSelection(value: string) {
   }
 }
 
-export default function CopyButton({ value, label, variant, locale, onCopied }: CopyButtonProps) {
+export default function CopyButton({ value, label, locale }: CopyButtonProps) {
   const text = textFor(locale);
   const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,15 +50,13 @@ export default function CopyButton({ value, label, variant, locale, onCopied }: 
     if (reset.current) clearTimeout(reset.current);
     setStatus(copied ? 'copied' : 'error');
     reset.current = setTimeout(() => setStatus('idle'), 1800);
-    if (copied) onCopied?.();
   }
 
   const Icon = status === 'copied' ? Check : status === 'error' ? X : Copy;
   const feedback = status === 'copied' ? text('Copiado', 'Copied') : status === 'error' ? text('Error al copiar', 'Copy failed') : '';
 
   return (
-    <button className={`press-button copy-button${variant ? ' copy-command' : ''}`} type="button" onClick={copy} data-status={status} aria-label={variant ? text(`Copiar ${label}`, `Copy ${label}`) : label}>
-      {variant && <Terminal size={14} strokeWidth={1.5} aria-hidden="true" />}
+    <button className="press-button copy-button" type="button" onClick={copy} data-status={status} aria-label={label}>
       <span>{feedback || label}</span>
       <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
       <span className="press-sr-only" role="status">{feedback}</span>

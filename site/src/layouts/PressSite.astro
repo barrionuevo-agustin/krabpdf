@@ -2,7 +2,6 @@
 import '@fontsource-variable/instrument-sans/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';
 import '@fontsource-variable/source-serif-4/wght.css';
-import '../styles/swiss-press.css';
 import '../styles/editorial.css';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import BrandMetadata from '../components/BrandMetadata.astro';
@@ -13,15 +12,18 @@ interface Props {
   title: string;
   description: string;
   locale: Locale;
+  guideId?: string;
 }
 
-const { title, description, locale } = Astro.props;
+const { title, description, locale, guideId } = Astro.props;
 const copy = sharedCopy[locale];
 const english = locale === 'en';
 const base = homePath(locale);
+const headerLogo = `${import.meta.env.BASE_URL}brand/krabpdf.svg`;
 const footerLogo = `${import.meta.env.BASE_URL}brand/krabpdf-dark.svg`;
 const alternateLocale = otherLocale(locale);
-const alternate = homePath(alternateLocale);
+const alternate = guideId ? guidePath(alternateLocale, guideId) : homePath(alternateLocale);
+const sectionPrefix = guideId ? base : '';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const github = 'https://github.com/barrionuevo-agustin/krabpdf';
 ---
@@ -45,15 +47,16 @@ const github = 'https://github.com/barrionuevo-agustin/krabpdf';
     <a class="skip-link" href="#main">{copy.skip}</a>
     <header class="editorial-header" id="top">
       <div class="editorial-wrap editorial-nav-bar">
-        <a class="editorial-brand" href={base}>KrabPdf</a>
+        <a class="editorial-brand" href={base}><img src={headerLogo} alt="KrabPdf" width="256" height="64" /></a>
         <nav class="editorial-nav" aria-label={copy.navigation}>
-          <a href="#rendimiento">{english ? 'Benchmarks' : 'Rendimiento'}</a>
-          <a href="#specimens">{english ? 'Examples' : 'Ejemplos'}</a>
-          <a href="#arquitectura">{english ? 'Integrations' : 'Integraciones'}</a>
+          <a href={`${sectionPrefix}#rendimiento`}>{english ? 'Benchmarks' : 'Rendimiento'}</a>
+          <a href={`${sectionPrefix}#specimens`}>{english ? 'Examples' : 'Ejemplos'}</a>
+          <a href={`${sectionPrefix}#arquitectura`}>{english ? 'Integrations' : 'Integraciones'}</a>
+          <a href={guidePath(locale, 'compatibility')} aria-current={guideId ? 'true' : undefined}>{english ? 'Docs' : 'Guías'}</a>
         </nav>
         <div class="editorial-tools">
-          <a class="swiss-language" href={alternate} hreflang={alternateLocale} lang={alternateLocale}
-            aria-label={copy.alternateLanguage} title={copy.alternateLanguage} data-language-path={alternate}>
+          <a class="editorial-language" href={alternate} hreflang={alternateLocale} lang={alternateLocale}
+            aria-label={copy.alternateLanguage} title={copy.alternateLanguage} data-language-path={guideId ? undefined : alternate}>
             {alternateLocale.toUpperCase()}
           </a>
           <a href={github}>GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>

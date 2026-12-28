@@ -60,7 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
           title: text('Instalar el paquete NuGet', 'Install the NuGet package'),
           language: 'shell',
-          code: 'dotnet add package KrabPdf --version 0.1.0-alpha.5',
+          code: 'dotnet add package KrabPdf --version 0.1.0-alpha.6',
         },
         {
           title: 'Program.cs',

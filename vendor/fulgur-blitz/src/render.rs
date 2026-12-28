@@ -152,20 +152,20 @@ pub(crate) fn append_pages(
 
     let mut link_annot_ids: BTreeMap<usize, Vec<krilla::tagging::Identifier>> = BTreeMap::new();
 
-    // Build the GCPM margin-box renderer once. Reused across pages so
-    // measure / layout / render caches survive between pages and the
-    // pre-computed `string_set_states` / `running_states` are paid for
-    // once.
-    let mut margin_box_renderer = MarginBoxRenderer::new(
-        gcpm,
-        running_store,
-        font_data,
-        system_fonts,
-        geometry,
-        string_set_by_node,
-        page_count,
-        implicit_href_by_page,
-    );
+    // Reuse margin-box measurements across pages that may use them. With
+    // no rules, there is no margin stylesheet or layout state to prepare.
+    let mut margin_box_renderer = (!gcpm.margin_boxes.is_empty()).then(|| {
+        MarginBoxRenderer::new(
+            gcpm,
+            running_store,
+            font_data,
+            system_fonts,
+            geometry,
+            string_set_by_node,
+            page_count,
+            implicit_href_by_page,
+        )
+    });
 
     // Page-independent skip sets. These reference only `drawables.*`
     // (transforms / block_styles / tables) and never change across
@@ -191,11 +191,11 @@ pub(crate) fn append_pages(
     // (node, page) is sufficient.
     let mut per_page_node_ids: Vec<Vec<usize>> = vec![Vec::new(); page_count];
     for (&node_id, geom) in geometry {
-        let mut seen_pages: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
         for frag in &geom.fragments {
-            let p = frag.page_index;
-            if (p as usize) < page_count && seen_pages.insert(p) {
-                per_page_node_ids[p as usize].push(node_id);
+            if let Some(nodes) = per_page_node_ids.get_mut(frag.page_index as usize)
+                && nodes.last() != Some(&node_id)
+            {
+                nodes.push(node_id);
             }
         }
     }
@@ -357,26 +357,26 @@ pub(crate) fn append_pages(
             // Margin-box links go into their own collector so their
             // occurrences do not get clipped to the body content area
             // (they live in the margin strips by design).
-            let mut margin_canvas = crate::draw_primitives::Canvas {
-                surface: &mut surface,
-                bookmark_collector: None,
-                link_collector: Some(&mut margin_link_collector),
-                tag_collector: None,
-                link_run_node_id: None,
-                in_marked_content: false,
-            };
-            let page_content_width = content_area.width.to_f32();
-            let any_margin_box_painted = margin_box_renderer.render_page(
-                &mut margin_canvas,
-                page_idx,
-                page_num,
-                page_count,
-                page_size,
-                resolved_margin,
-                page_content_width,
-                anchor_map,
-            );
-            page_has_margin_box_paint = any_margin_box_painted;
+            page_has_margin_box_paint = margin_box_renderer.as_mut().is_some_and(|renderer| {
+                let mut margin_canvas = crate::draw_primitives::Canvas {
+                    surface: &mut surface,
+                    bookmark_collector: None,
+                    link_collector: Some(&mut margin_link_collector),
+                    tag_collector: None,
+                    link_run_node_id: None,
+                    in_marked_content: false,
+                };
+                renderer.render_page(
+                    &mut margin_canvas,
+                    page_idx,
+                    page_num,
+                    page_count,
+                    page_size,
+                    resolved_margin,
+                    content_area.width.to_f32(),
+                    anchor_map,
+                )
+            });
             if content_scale != 1.0 {
                 surface.pop();
                 body_link_collector.pop_transform();
@@ -4258,7 +4258,6 @@ impl<'a> MarginBoxRenderer<'a> {
             let mut dummy_ctx = crate::convert::ConvertContext {
                 running_store: &dummy_store,
                 assets: None,
-                font_cache: HashMap::new(),
                 string_set_by_node: HashMap::new(),
                 counter_ops_by_node: HashMap::new(),
                 bookmark_by_node: HashMap::new(),
@@ -5021,7 +5020,7 @@ mod tests {
         link: Option<std::sync::Arc<crate::paragraph::LinkSpan>>,
     ) -> crate::paragraph::ShapedGlyphRun {
         crate::paragraph::ShapedGlyphRun {
-            font_data: std::sync::Arc::new(vec![]),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],

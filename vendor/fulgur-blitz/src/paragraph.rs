@@ -203,7 +203,7 @@ impl krilla::text::Glyph for ShapedGlyph {
 /// `draw_glyphs` and read via `as_str` in `render` — no mutation callers.
 #[derive(Clone, Debug)]
 pub struct ShapedGlyphRun {
-    pub font_data: Arc<Vec<u8>>,
+    pub font_data: krilla::Data,
     pub font_index: u32,
     pub font_size: crate::units::Pt,
     pub color: [u8; 4], // RGBA
@@ -550,12 +550,12 @@ fn draw_decoration_line(
 }
 
 /// A contiguous span of runs sharing the same decoration attributes.
-struct DecorationSpan {
+struct DecorationSpan<'a> {
     x: crate::units::Pt,
     width: crate::units::Pt,
     decoration: TextDecoration,
     /// Use metrics from the first run in the span
-    font_data: Arc<Vec<u8>>,
+    font_data: &'a [u8],
     font_index: u32,
     font_size: crate::units::Pt,
 }
@@ -567,7 +567,7 @@ fn draw_line_decorations(
     x: crate::units::Pt,
     baseline_y: crate::units::Pt,
 ) {
-    let mut spans: Vec<DecorationSpan> = Vec::new();
+    let mut spans: Vec<DecorationSpan<'_>> = Vec::new();
 
     for item in items {
         let run = match item {
@@ -597,7 +597,7 @@ fn draw_line_decorations(
             x: run_x,
             width: run_width,
             decoration: run.decoration,
-            font_data: Arc::clone(&run.font_data),
+            font_data: run.font_data.as_ref(),
             font_index: run.font_index,
             font_size: run.font_size,
         });
@@ -605,7 +605,7 @@ fn draw_line_decorations(
 
     for span in &spans {
         let metrics =
-            get_decoration_metrics(&span.font_data, span.font_index, span.font_size.to_f32());
+            get_decoration_metrics(span.font_data, span.font_index, span.font_size.to_f32());
 
         if span.decoration.line.contains(TextDecorationLine::UNDERLINE) {
             let line_y = baseline_y + metrics.underline_offset.as_pt();
@@ -795,7 +795,7 @@ pub fn draw_shaped_lines(
                     if run.glyphs.is_empty() {
                         continue;
                     }
-                    let Some(font) = canvas.surface.load_shared_font(&run.font_data, run.font_index) else {
+                    let Some(font) = canvas.surface.load_shared_font_data(&run.font_data, run.font_index) else {
                         continue;
                     };
 
@@ -1603,7 +1603,7 @@ mod tests {
     fn line_item_debug_impl_covers_all_variants() {
         // Text variant — delegates to the ShapedGlyphRun derive.
         let glyph_run = ShapedGlyphRun {
-            font_data: Arc::new(Vec::new()),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 10.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -1645,7 +1645,7 @@ mod tests {
     #[test]
     fn recalculate_line_box_text_items_are_skipped() {
         let run = ShapedGlyphRun {
-            font_data: Arc::new(Vec::new()),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -1859,7 +1859,7 @@ mod link_span_tests {
     #[test]
     fn shaped_glyph_run_default_has_no_link() {
         let run = ShapedGlyphRun {
-            font_data: Arc::new(Vec::new()),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -2513,7 +2513,7 @@ mod draw_decoration_direct_tests {
         };
 
         let make_run = |x_offset_pt: f32| ShapedGlyphRun {
-            font_data: Arc::new(Vec::new()),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 10.0_f32.as_pt(),
             color: [0, 0, 0, 255],

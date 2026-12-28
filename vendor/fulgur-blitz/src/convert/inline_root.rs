@@ -238,7 +238,7 @@ pub(super) fn metrics_from_line(line: &ShapedLine) -> LineFontMetrics {
             LineItem::Image(_) => continue,
             LineItem::InlineBox(_) => continue,
         };
-        if let Ok(font_ref) = skrifa::FontRef::from_index(&run.font_data, run.font_index) {
+        if let Ok(font_ref) = skrifa::FontRef::from_index(run.font_data.as_ref(), run.font_index) {
             let metrics = font_ref.metrics(
                 skrifa::instance::Size::new(run.font_size.to_f32()),
                 skrifa::instance::LocationRef::default(),
@@ -474,7 +474,7 @@ pub(super) fn extract_paragraph(
                     let run = glyph_run.run();
                     let font_ref = run.font();
                     let font_index = font_ref.index;
-                    let font_arc = ctx.get_or_insert_font(font_ref);
+                    let font_data = shared_font_data(font_ref);
                     let font_size_parley = run.font_size();
                     let font_size = font_size_parley.as_px().in_pt();
 
@@ -519,7 +519,7 @@ pub(super) fn extract_paragraph(
                         let run_text = Arc::clone(&text);
                         let run_x_offset = glyph_run.offset().as_px().in_pt();
                         items.push(LineItem::Text(ShapedGlyphRun {
-                            font_data: font_arc,
+                            font_data,
                             font_index,
                             font_size,
                             color,
@@ -713,7 +713,7 @@ mod tests {
 
     fn make_text_run(font_data: Vec<u8>) -> LineItem {
         LineItem::Text(ShapedGlyphRun {
-            font_data: Arc::new(font_data),
+            font_data: font_data.into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],

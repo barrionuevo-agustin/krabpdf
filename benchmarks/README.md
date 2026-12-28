@@ -19,7 +19,7 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
   krabpdf-specimen-benchmark \
   --krabpdf /usr/local/bin/krabpdf \
   --server /usr/local/bin/krabpdf-server \
-  --version 0.1.0-alpha.3+workspace \
+  --version 0.1.0-alpha.6 \
   --chromium /usr/bin/chromium-headless-shell \
   --weasyprint /usr/bin/weasyprint \
   --sghtmltopdf /usr/local/bin/sghtmltopdf \

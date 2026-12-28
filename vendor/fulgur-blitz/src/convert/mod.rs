@@ -92,8 +92,6 @@ fn css_text_align_to_parley_alignment(
 pub struct ConvertContext<'a> {
     pub running_store: &'a RunningElementStore,
     pub assets: Option<&'a AssetBundle>,
-    /// Cache font data by (data pointer address, font index) to avoid redundant .to_vec() copies.
-    pub(crate) font_cache: HashMap<(usize, u32), Arc<Vec<u8>>>,
     /// String-set entries from DOM walk, keyed by node_id for O(1) lookup.
     pub string_set_by_node: HashMap<usize, Vec<(String, String)>>,
     /// Counter operations from CounterPass, keyed by node_id for O(1) lookup.
@@ -132,21 +130,9 @@ pub struct ConvertContext<'a> {
     pub viewport_size_px: Option<(f32, f32)>,
 }
 
-impl ConvertContext<'_> {
-    /// Return a shared Arc for the given font data, caching by data pointer + index.
-    ///
-    /// Safety assumption: Parley font data pointers remain stable for the lifetime of
-    /// this ConvertContext (scoped to a single `dom_to_drawables` call). HashMap is used
-    /// (not BTreeMap) because this cache is lookup-only — iteration order does not
-    /// affect PDF output.
-    fn get_or_insert_font(&mut self, font: &parley::FontData) -> Arc<Vec<u8>> {
-        let key = (font.data.data().as_ptr() as usize, font.index);
-        Arc::clone(
-            self.font_cache
-                .entry(key)
-                .or_insert_with(|| Arc::new(font.data.data().to_vec())),
-        )
-    }
+/// Keep Parley's immutable font bytes alive for painting after the layout tree is dropped.
+fn shared_font_data(font: &parley::FontData) -> krilla::Data {
+    font.data.clone().into_raw_parts().0.into()
 }
 
 /// Phase 4 (fulgur-9t3z) + PR 8i: convert a resolved Blitz document into a
@@ -896,7 +882,7 @@ fn shape_paragraph_glyph_runs(
                 let run = glyph_run.run();
                 let font_ref = run.font();
                 let font_index = font_ref.index;
-                let font_arc = ctx.get_or_insert_font(font_ref);
+                let font_data = shared_font_data(font_ref);
                 let font_size_parley = run.font_size();
                 let font_size = font_size_parley.as_px().in_pt();
 
@@ -937,7 +923,7 @@ fn shape_paragraph_glyph_runs(
                     let run_text = std::sync::Arc::clone(text);
                     let run_x_offset = glyph_run.offset().as_px().in_pt();
                     items.push(LineItem::Text(ShapedGlyphRun {
-                        font_data: font_arc,
+                        font_data,
                         font_index,
                         font_size,
                         color,
@@ -1243,7 +1229,6 @@ mod semantics_tests {
         let mut ctx = super::ConvertContext {
             running_store: &running_store,
             assets: None,
-            font_cache: Default::default(),
             string_set_by_node: Default::default(),
             counter_ops_by_node: Default::default(),
             bookmark_by_node: Default::default(),
@@ -2129,7 +2114,6 @@ mod edge_case_tests {
         let mut ctx = super::ConvertContext {
             running_store: &running_store,
             assets: None,
-            font_cache: Default::default(),
             string_set_by_node: Default::default(),
             counter_ops_by_node: Default::default(),
             bookmark_by_node: Default::default(),

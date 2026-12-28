@@ -427,6 +427,28 @@ mod tests {
         let pdf = lopdf::Document::load_mem(&bytes).unwrap();
         assert_eq!(pdf.get_pages().len(), 2);
         assert!(pdf.extract_text(&[1]).unwrap().contains("page 2"));
+
+        let layout = Engine::builder().build().page_layout(html).unwrap();
+        assert_eq!(layout.pages.len(), pdf.get_pages().len());
+    }
+
+    #[test]
+    fn a_margin_box_uses_inline_styles_on_both_sides_of_its_page_rule() {
+        let html = r#"<!doctype html>
+            <style>.masthead { position: running(masthead); font: 20px Arial, sans-serif; }</style>
+            <style>@page { margin: 25mm; @top-center { content: element(masthead); } }</style>
+            <style>.masthead { font-size: 32px; }</style>
+            <header class="masthead">Margin heading</header>
+            <main>Body text</main>"#;
+        let bytes = render(html, &RenderOptions::default()).unwrap();
+        let pdf = lopdf::Document::load_mem(&bytes).unwrap();
+        let content = pdf
+            .get_and_decode_page_content(pdf.get_pages()[&1])
+            .unwrap();
+        assert!(pdf.extract_text(&[1]).unwrap().contains("Margin heading"));
+        assert!(content.operations.iter().any(|op| {
+            op.operator == "Tf" && (op.operands[1].as_float().unwrap() - 24.0).abs() < 0.1
+        }));
     }
 
     #[test]

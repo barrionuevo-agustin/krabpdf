@@ -6,8 +6,6 @@ use lopdf::{Document, Object, dictionary};
 use crate::{RenderBudget, RenderError, document::SheetTag};
 
 const MAX_COLLECTED_PDF_BYTES: usize = 64 * 1024 * 1024;
-#[cfg(feature = "prepare-sheets")]
-const MAX_PREPARED_SHEET_BYTES: usize = 8 * 1024 * 1024;
 
 /// A stack of explicit page-sized boxes produced by document JavaScript.
 ///
@@ -46,21 +44,13 @@ impl PageSheets {
 impl SheetMarkup {
     fn render(self, engine: &Engine, budget: &RenderBudget) -> Result<Vec<u8>, RenderError> {
         #[cfg(feature = "single-sheet-writer")]
-        {
-            #[cfg(feature = "prepare-sheets")]
-            if let Some(sheets) = self.prepare_html(budget)? {
-                let Self { full_html, .. } = self;
-                return render_sheets(engine, budget, &full_html, sheets.into_iter().map(Ok));
-            }
-            let sheets = (0..self.tags.len()).map(|keep| Ok(self.sheet_html(keep)));
-            render_sheets(engine, budget, &self.full_html, sheets)
-        }
+        return render_sheets(engine, budget, &self);
         #[cfg(not(feature = "single-sheet-writer"))]
         self.render_individual_pdfs(engine, budget)
     }
 
-    fn sheet_html(&self, keep: usize) -> String {
-        let mut html = String::with_capacity(self.full_html.len());
+    fn write_sheet_html(&self, keep: usize, html: &mut String) {
+        html.clear();
         let mut cursor = 0;
         for (index, tag) in self.tags.iter().enumerate() {
             if index != keep {
@@ -70,29 +60,6 @@ impl SheetMarkup {
             }
         }
         html.push_str(&self.full_html[cursor..]);
-        html
-    }
-
-    #[cfg(feature = "prepare-sheets")]
-    fn prepare_html(&self, budget: &RenderBudget) -> Result<Option<Vec<String>>, RenderError> {
-        // Each sheet retains the full document with its siblings hidden. The original size is
-        // a lower bound, since the renderer inserts a hiding declaration on those siblings.
-        if self.full_html.len() * self.tags.len() > MAX_PREPARED_SHEET_BYTES {
-            return Ok(None);
-        }
-
-        let mut sheets = Vec::with_capacity(self.tags.len());
-        let mut total_capacity = 0;
-        for keep in 0..self.tags.len() {
-            budget.check()?;
-            let html = self.sheet_html(keep);
-            total_capacity += html.capacity();
-            if total_capacity > MAX_PREPARED_SHEET_BYTES {
-                return Ok(None);
-            }
-            sheets.push(html);
-        }
-        Ok(Some(sheets))
     }
 
     #[cfg(not(feature = "single-sheet-writer"))]
@@ -103,9 +70,10 @@ impl SheetMarkup {
     ) -> Result<Vec<u8>, RenderError> {
         let mut assembler = PdfAssembler::new();
         let mut total_bytes = 0;
+        let mut html = String::with_capacity(self.full_html.len());
         for keep in 0..self.tags.len() {
             budget.check()?;
-            let html = self.sheet_html(keep);
+            self.write_sheet_html(keep, &mut html);
             let pdf = engine.render(&html)?;
             total_bytes += pdf.len();
             if total_bytes > MAX_COLLECTED_PDF_BYTES {
@@ -116,6 +84,7 @@ impl SheetMarkup {
             let part = Document::load_mem(&pdf)?;
             if part.get_pages().len() != 1 {
                 // A box that overflows the sheet still needs the ordinary fragmenter.
+                drop(html);
                 budget.check()?;
                 return Ok(engine.render(&self.full_html)?);
             }
@@ -130,24 +99,24 @@ impl SheetMarkup {
 fn render_sheets(
     engine: &Engine,
     budget: &RenderBudget,
-    full_html: &str,
-    sheets: impl IntoIterator<Item = Result<String, RenderError>>,
+    markup: &SheetMarkup,
 ) -> Result<Vec<u8>, RenderError> {
     let Some(mut writer) = engine.sheet_pdf_writer() else {
-        return Ok(engine.render(full_html)?);
+        return Ok(engine.render(&markup.full_html)?);
     };
-    let mut sheets = sheets.into_iter();
-    loop {
+    let mut html = String::with_capacity(markup.full_html.len());
+    for keep in 0..markup.tags.len() {
         budget.check()?;
-        let Some(html) = sheets.next() else { break };
-        if !writer.append(&html?)? {
+        markup.write_sheet_html(keep, &mut html);
+        if !writer.append(&html)? {
             // A box that overflows the sheet still needs the ordinary fragmenter.
             drop(writer);
-            drop(sheets);
+            drop(html);
             budget.check()?;
-            return Ok(engine.render(full_html)?);
+            return Ok(engine.render(&markup.full_html)?);
         }
     }
+    drop(html);
     check_pdf_size(writer.finish()?)
 }
 
@@ -225,6 +194,34 @@ impl PdfAssembler {
 #[cfg(test)]
 mod tests {
     use lopdf::Document;
+
+    #[test]
+    fn sheet_writer_reuses_markup_without_carrying_over_other_sheets() {
+        let html = r#"<!doctype html>
+            <style>
+                @page { size: 100mm 100mm; margin: 0 }
+                body { margin: 0 }
+                article { height: 95mm }
+            </style>
+            <article id="first">First sheet</article>
+            <article id="next">Next sheet</article>
+            <article id="last">Last sheet</article>"#;
+        let (dom, _, _) =
+            fulgur::blitz_adapter::parse_html_with_local_resources(html, 378.0, 378, &[], true, None);
+        let ids = ["#first", "#next", "#last"].map(|id| dom.query_selector(id).unwrap().unwrap());
+        let (full_html, tags) = crate::document::serialize_with_sheets(&dom, &ids).unwrap();
+        let markup = super::SheetMarkup { tags, full_html };
+        let budget = crate::RenderBudget {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            cancellation: crate::CancellationToken::default(),
+        };
+        let bytes = markup.render(&fulgur::Engine::builder().build(), &budget).unwrap();
+        let pdf = Document::load_mem(&bytes).unwrap();
+        assert_eq!(pdf.get_pages().len(), 3);
+        for (page, label) in ["First sheet", "Next sheet", "Last sheet"].into_iter().enumerate() {
+            assert_eq!(pdf.extract_text(&[page as u32 + 1]).unwrap().trim(), label);
+        }
+    }
 
     #[test]
     fn measured_sheets_keep_positioned_labels_and_repeat_fixed_content() {

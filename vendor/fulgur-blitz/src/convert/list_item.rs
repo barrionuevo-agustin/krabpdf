@@ -26,7 +26,7 @@ pub(super) fn try_convert(
         })
     {
         let (marker_lines, marker_width, marker_line_height) =
-            list_marker::extract_marker_lines(doc, node, ctx);
+            list_marker::extract_marker_lines(doc, node);
         let style = extract_block_style(node, ctx.assets);
         let (opacity, visible) = extract_opacity_visible(node);
 
@@ -621,7 +621,7 @@ mod tests {
             .insert(5, make_para(vec![make_line(vec![inline_box(20.0, 0.0)])]));
         // Two glyphs, each x_advance=0.5, font_size=12 → shift = 2 × 0.5 × 12 = 12.
         let text_marker = LineItem::Text(ShapedGlyphRun {
-            font_data: Arc::new(vec![]),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -735,7 +735,7 @@ mod tests {
 
     fn make_text_run(x_offset: f32) -> LineItem {
         LineItem::Text(ShapedGlyphRun {
-            font_data: Arc::new(vec![]),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -864,7 +864,7 @@ mod tests {
         out.paragraphs
             .insert(5, make_para(vec![make_line(vec![inline_box(20.0, 7.0)])]));
         let zero_glyph_marker = LineItem::Text(ShapedGlyphRun {
-            font_data: Arc::new(vec![]),
+            font_data: Vec::new().into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],

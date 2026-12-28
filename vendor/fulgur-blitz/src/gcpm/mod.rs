@@ -503,11 +503,15 @@ impl GcpmContext {
         self.static_content_mappings
             .extend(other.static_content_mappings);
         self.bookmark_mappings.extend(other.bookmark_mappings);
-        if !other.cleaned_css.is_empty() {
-            if !self.cleaned_css.is_empty() {
-                self.cleaned_css.push('\n');
-            }
-            self.cleaned_css.push_str(&other.cleaned_css);
+        self.append_cleaned_css(other.cleaned_css);
+    }
+
+    pub(crate) fn append_cleaned_css(&mut self, css: String) {
+        if self.cleaned_css.is_empty() {
+            self.cleaned_css = css;
+        } else if !css.is_empty() {
+            self.cleaned_css.push('\n');
+            self.cleaned_css.push_str(&css);
         }
     }
 

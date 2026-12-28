@@ -16,6 +16,6 @@ The benchmark used the six Spanish-language documents from the Specimen Book. Ev
 
 ## Results
 
-The 2026-12-28 run recorded 294 trials and 61,580 validated PDFs. KrabPdf was compiled from the local development source with Rust 1.101.0. WeasyPrint, sghtmltopdf, and HTML2PDF had output validation failures. The JSON records engine versions, HTML SHA-256 hashes, and per-trial checks.
+The 2026-12-28 run with KrabPdf `0.1.0-alpha.6` recorded 294 trials and 65,999 validated PDFs. KrabPdf was compiled with Rust 1.101.0. WeasyPrint, sghtmltopdf, and HTML2PDF failed some output checks or trials. The JSON records engine versions, HTML SHA-256 hashes, and per-trial checks.
 
 [Trial data](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproduce the run](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

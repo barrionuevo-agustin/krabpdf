@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PackageId>KrabPdf</PackageId>
-    <Version>0.1.0-alpha.5</Version>
+    <Version>0.1.0-alpha.6</Version>
     <Authors>KrabPdf contributors</Authors>
     <Description>Native Rust HTML-to-PDF rendering for .NET.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -13,7 +13,7 @@
     <RepositoryUrl>https://github.com/barrionuevo-agustin/krabpdf</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Reduces allocator contention during concurrent PDF rendering on Linux musl (Alpine) with mimalloc in the native library.</PackageReleaseNotes>
+    <PackageReleaseNotes>Reduces rendering allocations by sharing font data and reusing sheet markup buffers. Resolves page references with a lighter first layout pass and reduces CSS copies.</PackageReleaseNotes>
     <KrabPdfNativeAssets Condition="'$(KrabPdfNativeAssets)' == ''">$(MSBuildProjectDirectory)/../../artifacts/native</KrabPdfNativeAssets>
   </PropertyGroup>
   <ItemGroup>

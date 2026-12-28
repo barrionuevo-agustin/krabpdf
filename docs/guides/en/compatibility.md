@@ -7,6 +7,10 @@ description: Page options and limits in the KrabPdf preview release.
 
 KrabPdf uses Blitz and Fulgur for styling, layout, and PDF output, with an embedded QuickJS runtime for inline scripts. It implements a subset of browser layout and scripting. Check page breaks, fonts, and output against your own templates before migrating them.
 
+## In v0.1.0-alpha.6
+
+The engine shares font bytes between layout and the PDF writer, reduces CSS copies, and reuses the same HTML buffer when rendering sheets produced by JavaScript. For `target-*` references, the first pass collects the targets and the second pass writes the PDF. Rendering options and public interfaces are compatible with alpha.5.
+
 ## In v0.1.0-alpha.5
 
 The Linux musl native library uses mimalloc to reduce contention during concurrent PDF rendering. The rendering options and .NET API are unchanged.
@@ -19,7 +23,7 @@ The Linux musl native library uses mimalloc to reduce contention during concurre
 - **JavaScript.** Classic inline scripts can query and create elements, change classes and styles, and measure boxes. Runtime, memory, and DOM operations have limits. Scripts are enabled by default. Set `javaScript: false` to skip them. Set `readySelector` to require a matching element when the renderer checks readiness.
 - **Timeout and input.** `timeoutMs` defaults to 30,000 and accepts 1–120,000. The default HTML limit is 4 MiB. In the CLI, Rust, and .NET, set `maxHtmlBytes` to allow up to 16 MiB when JavaScript is disabled. See the [server guide](https://barrionuevo-agustin.github.io/krabpdf/docs/server/#limits) for REST and gRPC limits.
 
-CLI and REST options use camelCase JSON. For .NET, use the PascalCase properties on `RenderOptions`. For gRPC, use the [release’s Protobuf contract](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.5/server/proto/render.proto).
+CLI and REST options use camelCase JSON. For .NET, use the PascalCase properties on `RenderOptions`. For gRPC, use the [release’s Protobuf contract](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.6/server/proto/render.proto).
 
 ## Print calibration
 

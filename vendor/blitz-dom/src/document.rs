@@ -610,10 +610,21 @@ impl BaseDocument {
     }
 
     pub fn process_style_element(&mut self, target_id: usize) {
-        let css = self.nodes[target_id].text_content();
+        let css = self.style_element_text(target_id);
         let css = html_escape::decode_html_entities(&css);
         let sheet = self.make_stylesheet(&css, Origin::Author);
         self.add_stylesheet_for_node(sheet, target_id);
+    }
+
+    fn style_element_text(&self, node_id: usize) -> std::borrow::Cow<'_, str> {
+        let node = &self.nodes[node_id];
+        if let [child] = node.children.as_slice()
+            && let NodeData::Text(text) = &self.nodes[*child].data
+        {
+            std::borrow::Cow::Borrowed(&text.content)
+        } else {
+            std::borrow::Cow::Owned(node.text_content())
+        }
     }
 
     pub fn remove_user_agent_stylesheet(&mut self, contents: &str) {
@@ -662,7 +673,7 @@ impl BaseDocument {
     }
 
     pub fn upsert_stylesheet_for_node(&mut self, node_id: usize) {
-        let raw_styles = self.nodes[node_id].text_content();
+        let raw_styles = self.style_element_text(node_id);
         let sheet = self.make_stylesheet(raw_styles, Origin::Author);
         self.add_stylesheet_for_node(sheet, node_id);
     }

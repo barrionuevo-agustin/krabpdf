@@ -269,6 +269,11 @@ impl<'a> Surface<'a> {
         self.sc.load_shared_font(bytes, index)
     }
 
+    /// Load a font face from shared data, reusing it for the same allocation and face index.
+    pub fn load_shared_font_data(&mut self, data: &crate::Data, index: u32) -> Option<Font> {
+        self.sc.load_shared_font_data(data, index)
+    }
+
     /// Draw a sequence of glyphs using the currently active fill and/or stroke.
     ///
     /// This is a very low-level method, which gives you full control over how to place

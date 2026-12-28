@@ -6,7 +6,7 @@ use crate::units::F32Units;
 use krilla::SerializeSettings;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
-use std::ops::DerefMut;
+use std::ops::{ControlFlow, DerefMut};
 use std::path::{Path, PathBuf};
 
 /// Reusable PDF generation engine.
@@ -73,8 +73,6 @@ struct LayoutArtifacts {
     html_title: Option<String>,
     html_lang: Option<String>,
     implicit_href_map: BTreeMap<usize, String>,
-    collected_anchor_map: AnchorMap,
-    needs_pass_two: bool,
     presized_sheets: bool,
 }
 
@@ -220,9 +218,12 @@ impl Engine {
         if self.config.effective_tagging() || self.config.effective_bookmarks() {
             return Ok(None);
         }
-        let artifacts = self.layout_to_drawables(html, None, Some(count), document)?;
+        let ControlFlow::Continue(artifacts) =
+            self.layout_to_drawables(html, None, Some(count), document)?
+        else {
+            return Ok(None);
+        };
         if !artifacts.presized_sheets
-            || artifacts.needs_pass_two
             || crate::pagination_layout::implied_page_count(&artifacts.pagination_geometry) as usize != count
         {
             return Ok(None);
@@ -253,34 +254,24 @@ impl Engine {
         html: &str,
         document: Option<blitz_html::HtmlDocument>,
     ) -> Result<(LayoutArtifacts, Option<AnchorMap>)> {
-        // Pass 1: layout only. `layout_to_drawables` parses the full GCPM
-        // context (AssetBundle, `<link>`-loaded stylesheets, inline `<style>`
-        // blocks) and reports `needs_pass_two` based on that parsed view, so
-        // `target-counter()` / `target-counters()` / `target-text()` declared
-        // in any of those locations is detected reliably.
-        //
-        // Pass 1 does NOT invoke `render_v2` — its PDF output would be
-        // discarded on the 2-pass path (fulgur-6vl0). Mirrors `layout()`'s
-        // 2-pass loop; the final PDF serialization happens exactly once.
-        let pass1 = self.layout_to_drawables(html, None, None, document)?;
-        if !pass1.needs_pass_two {
-            return Ok((pass1, None));
+        match self.layout_to_drawables(html, None, None, document)? {
+            ControlFlow::Continue(artifacts) => Ok((artifacts, None)),
+            ControlFlow::Break(anchor_map) => {
+                let ControlFlow::Continue(artifacts) =
+                    self.layout_to_drawables(html, Some(&anchor_map), None, None)?
+                else {
+                    unreachable!("layout with an anchor map completes the final pass");
+                };
+                Ok((artifacts, Some(anchor_map)))
+            }
         }
-        // Pass 2: re-lay-out with the pass-1 AnchorMap so `target-*` resolvers
-        // substitute resolved values instead of fixed-width placeholders, then
-        // serialize once.
-        let LayoutArtifacts {
-            collected_anchor_map: anchor_map,
-            ..
-        } = pass1;
-        let pass2 = self.layout_to_drawables(html, Some(&anchor_map), None, None)?;
-        Ok((pass2, Some(anchor_map)))
     }
 
     /// Run the full parse → style → layout → convert pipeline for a single
     /// pass and return the resolved [`LayoutArtifacts`] (drawables, pagination
     /// geometry, and the side-channel data `render::render_v2` needs) —
-    /// **without** serializing a PDF.
+    /// **without** serializing a PDF. An initial pass that needs to resolve
+    /// `target-*` returns only its anchor map, before converting to Drawables.
     ///
     /// When `anchor_map` is `Some`, the supplied pass-1 map is wired into
     /// [`CounterPass`] so `target-counter()` / `target-counters()` /
@@ -299,7 +290,7 @@ impl Engine {
         anchor_map: Option<&AnchorMap>,
         sheet_count: Option<usize>,
         document: Option<blitz_html::HtmlDocument>,
-    ) -> Result<LayoutArtifacts> {
+    ) -> Result<ControlFlow<AnchorMap, LayoutArtifacts>> {
         // Reject non-finite/non-positive page size or margin values before
         // they reach Blitz parsing below — an unvalidated f32 here can
         // otherwise saturate to e.g. a u32::MAX viewport height.
@@ -359,8 +350,12 @@ impl Engine {
         // DOM to collect any `@page`, margin-box, running-element, and
         // counter constructs declared inline so they are honored
         // alongside the AssetBundle / link-loaded contexts (fulgur-mq5).
-        let inline_gcpm = crate::blitz_adapter::extract_gcpm_from_inline_styles(&doc);
+        let inline_gcpm =
+            crate::blitz_adapter::extract_gcpm_for_render(&doc, !gcpm.margin_boxes.is_empty());
         gcpm.extend_from(inline_gcpm);
+        if gcpm.margin_boxes.is_empty() {
+            gcpm.cleaned_css = String::new();
+        }
         if self.snap_css_page_margins {
             crate::gcpm::page_settings::snap_css_page_margins(&mut gcpm.page_settings);
         }
@@ -816,12 +811,13 @@ impl Engine {
         // fixed` / body-direct absolute fragments have been appended,
         // so anchor pages reflect the final paginated layout.
         // `walk_anchors` short-circuits on `MAX_DOM_DEPTH`.
-        let needs_anchor_map_for_pass_two = anchor_map.is_none() && has_target_refs;
-        let collected_anchor_map = if needs_anchor_map_for_pass_two {
-            build_anchor_map(&doc, &pagination_geometry, &counter_snapshots_for_anchor)
-        } else {
-            AnchorMap::default()
-        };
+        if anchor_map.is_none() && has_target_refs {
+            return Ok(ControlFlow::Break(build_anchor_map(
+                &doc,
+                &pagination_geometry,
+                &counter_snapshots_for_anchor,
+            )));
+        }
 
         // Per-page implicit `href` for `target-*(attr(href), ...)` in
         // `@page` margin boxes (fulgur-qgy7). Only pass 2 consults the
@@ -876,7 +872,6 @@ impl Engine {
         let mut convert_ctx = ConvertContext {
             running_store: &running_store,
             assets: self.assets.as_ref(),
-            font_cache: HashMap::new(),
             string_set_by_node,
             counter_ops_by_node: counter_ops_map,
             bookmark_by_node,
@@ -898,7 +893,7 @@ impl Engine {
         // `running_store` can be moved into the artifacts.
         let pagination_geometry = std::mem::take(&mut convert_ctx.pagination_geometry);
         drop(convert_ctx);
-        Ok(LayoutArtifacts {
+        Ok(ControlFlow::Continue(LayoutArtifacts {
             drawables,
             pagination_geometry,
             gcpm,
@@ -907,10 +902,8 @@ impl Engine {
             html_title,
             html_lang,
             implicit_href_map,
-            collected_anchor_map,
-            needs_pass_two: needs_anchor_map_for_pass_two,
             presized_sheets,
-        })
+        }))
     }
 
     /// Serialize a fully-laid-out [`LayoutArtifacts`] into a PDF via
@@ -1037,26 +1030,7 @@ impl Engine {
 
     /// The artifacts of the last layout pass `render` runs for `html`.
     fn final_layout_artifacts(&self, html: &str) -> Result<LayoutArtifacts> {
-        // Mirror `render`'s 2-pass loop: pass 1 always runs; when it reports
-        // `target-*` cross-references, pass 2 re-lays-out with the pass-1
-        // AnchorMap so those resolve. Project the final artifacts once.
-        let pass1 = self.layout_to_drawables(html, None, None, None)?;
-        let artifacts = if pass1.needs_pass_two {
-            // Retain only the AnchorMap across passes (as `render`'s loop
-            // does — its pass-1 drawables/geometry are dropped when only
-            // `collected_anchor_map` is destructured out). Destructure
-            // `pass1` so its drawables, geometry, and GCPM stores are freed
-            // before pass 2 allocates, keeping peak memory single-pass-sized
-            // for large raster/OCR inputs.
-            let LayoutArtifacts {
-                collected_anchor_map,
-                ..
-            } = pass1;
-            self.layout_to_drawables(html, Some(&collected_anchor_map), None, None)?
-        } else {
-            pass1
-        };
-        Ok(artifacts)
+        self.layout_for_render(html, None).map(|(artifacts, _)| artifacts)
     }
 
     /// Render a template with data to PDF bytes.
@@ -1170,7 +1144,6 @@ impl Engine {
         let mut convert_ctx = ConvertContext {
             running_store: &running_store,
             assets: self.assets.as_ref(),
-            font_cache: HashMap::new(),
             string_set_by_node: HashMap::new(),
             counter_ops_by_node: HashMap::new(),
             bookmark_by_node: HashMap::new(),
@@ -1273,7 +1246,6 @@ impl Engine {
         let mut convert_ctx = ConvertContext {
             running_store: &running_store,
             assets: self.assets.as_ref(),
-            font_cache: HashMap::new(),
             string_set_by_node: HashMap::new(),
             counter_ops_by_node: HashMap::new(),
             bookmark_by_node: HashMap::new(),
@@ -1359,8 +1331,7 @@ fn walk_anchors(
             },
         );
     }
-    let children: Vec<usize> = node.children.clone();
-    for c in children {
+    for &c in &node.children {
         walk_anchors(doc, c, depth + 1, geometry, snapshots, out);
     }
 }
@@ -2320,7 +2291,7 @@ mod tests {
     #[test]
     fn render_target_counter_in_margin_box_triggers_two_pass() {
         // `target-counter()` inside a @page margin box sets
-        // `has_target_refs = true`, which causes `needs_pass_two = true` and
+        // `has_target_refs = true`, which requests a second layout pass and
         // drives the render() method through its pass-2 branch (lines 87/93).
         let mut assets = AssetBundle::new();
         assets.add_css("@page { @bottom-center { content: target-counter(attr(href), page); } }");
@@ -2370,7 +2341,7 @@ mod tests {
 
     #[test]
     fn layout_two_pass_with_target_text() {
-        // target-text() triggers needs_pass_two, exercising the two-pass branch
+        // target-text() exercises the two-pass branch
         // inside layout() (engine.rs:762-773).
         let html = r##"<!doctype html><html><head><style>
           .ref::after { content: target-text(attr(href), before); }

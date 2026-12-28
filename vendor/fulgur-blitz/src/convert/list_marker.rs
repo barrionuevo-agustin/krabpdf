@@ -156,7 +156,6 @@ pub(super) fn resolve_inside_image_marker(
 pub(super) fn extract_marker_lines(
     doc: &BaseDocument,
     node: &Node,
-    ctx: &mut ConvertContext<'_>,
 ) -> (Vec<ShapedLine>, crate::units::Pt, crate::units::Pt) {
     let elem_data = match node.element_data() {
         Some(d) => d,
@@ -196,7 +195,7 @@ pub(super) fn extract_marker_lines(
                 let run = glyph_run.run();
                 let font_ref = run.font();
                 let font_index = font_ref.index;
-                let font_arc = ctx.get_or_insert_font(font_ref);
+                let font_data = shared_font_data(font_ref);
                 // Parley reports font size in CSS px; Drawables / Krilla
                 // consume pt. See `extract_paragraph` for the matching
                 // conversion. Glyph ratios stay unitless by dividing by
@@ -238,7 +237,7 @@ pub(super) fn extract_marker_lines(
 
                 if !glyphs.is_empty() {
                     items.push(LineItem::Text(ShapedGlyphRun {
-                        font_data: font_arc,
+                        font_data,
                         font_index,
                         font_size,
                         color,
@@ -276,7 +275,7 @@ pub(super) fn find_marker_font(
     marker: &Marker,
     assets: Option<&AssetBundle>,
     drawables: &crate::drawables::Drawables,
-) -> Option<(Arc<Vec<u8>>, u32)> {
+) -> Option<(krilla::Data, u32)> {
     let marker_text = marker_to_string(marker);
     let check_chars: Vec<char> = marker_text.chars().filter(|c| !c.is_whitespace()).collect();
 
@@ -288,7 +287,7 @@ pub(super) fn find_marker_font(
                 if let Ok(font_ref) = skrifa::FontRef::from_index(font_arc, idx) {
                     let charmap = font_ref.charmap();
                     if check_chars.iter().all(|&c| charmap.map(c).is_some()) {
-                        return Some((Arc::clone(font_arc), idx));
+                        return Some((Arc::clone(font_arc).into(), idx));
                     }
                 } else {
                     break; // No more sub-fonts
@@ -305,11 +304,11 @@ pub(super) fn find_marker_font(
             for item in &line.items {
                 if let LineItem::Text(run) = item {
                     if let Ok(font_ref) =
-                        skrifa::FontRef::from_index(&run.font_data, run.font_index)
+                        skrifa::FontRef::from_index(run.font_data.as_ref(), run.font_index)
                     {
                         let charmap = font_ref.charmap();
                         if check_chars.iter().all(|c| charmap.map(*c).is_some()) {
-                            return Some((Arc::clone(&run.font_data), run.font_index));
+                            return Some((run.font_data.clone(), run.font_index));
                         }
                     }
                 }
@@ -335,14 +334,14 @@ pub(super) fn find_marker_font(
 /// (see `extract_marker_lines`).
 pub(super) fn shape_marker_with_skrifa(
     marker: &Marker,
-    font_data: &Arc<Vec<u8>>,
+    font_data: &krilla::Data,
     font_index: u32,
     font_size: crate::units::Pt,
     color: [u8; 4],
 ) -> Option<ShapedGlyphRun> {
     let text: std::sync::Arc<str> = std::sync::Arc::from(marker_skrifa_text(marker));
 
-    let font_ref = skrifa::FontRef::from_index(font_data, font_index).ok()?;
+    let font_ref = skrifa::FontRef::from_index(font_data.as_ref(), font_index).ok()?;
     let charmap = font_ref.charmap();
     let glyph_metrics = font_ref.glyph_metrics(
         // skrifa external boundary: font size is a raw f32 in font-metric space.
@@ -367,7 +366,7 @@ pub(super) fn shape_marker_with_skrifa(
     }
 
     Some(ShapedGlyphRun {
-        font_data: Arc::clone(font_data),
+        font_data: font_data.clone(),
         font_index,
         font_size,
         color,
@@ -467,7 +466,7 @@ mod tests {
         assert!(result.is_some(), "NotoSans must cover U+2022");
         let (fd, idx) = result.unwrap();
         assert_eq!(idx, 0);
-        assert_eq!(fd.len(), font_data.len());
+        assert_eq!(fd.as_ref().len(), font_data.len());
     }
 
     #[test]
@@ -493,7 +492,7 @@ mod tests {
         let empty_bundle = AssetBundle::new();
 
         let glyph_run = ShapedGlyphRun {
-            font_data: Arc::clone(&font_data),
+            font_data: font_data.into(),
             font_index: 0,
             font_size: 12.0.as_pt(),
             color: [0, 0, 0, 255],
@@ -563,7 +562,7 @@ mod tests {
         let bad_font = Arc::new(vec![0u8; 16]);
         let result = shape_marker_with_skrifa(
             &Marker::Char('•'),
-            &bad_font,
+            &bad_font.into(),
             0,
             12.0.as_pt(),
             [0, 0, 0, 255],
@@ -577,7 +576,7 @@ mod tests {
         let font_data = load_noto_sans_ttf();
         let result = shape_marker_with_skrifa(
             &Marker::Char('•'),
-            &font_data,
+            &font_data.into(),
             0,
             12.0.as_pt(),
             [255, 0, 0, 255],
@@ -598,7 +597,7 @@ mod tests {
         let font_data = load_noto_sans_ttf();
         let result = shape_marker_with_skrifa(
             &Marker::String("1. ".to_string()),
-            &font_data,
+            &font_data.into(),
             0,
             10.0.as_pt(),
             [0, 0, 0, 255],
@@ -616,7 +615,7 @@ mod tests {
         let font_data = load_noto_sans_ttf();
         let result = shape_marker_with_skrifa(
             &Marker::String("A".to_string()),
-            &font_data,
+            &font_data.into(),
             0,
             12.0.as_pt(),
             [0, 0, 0, 255],
@@ -637,7 +636,7 @@ mod tests {
         let font_data = load_noto_sans_ttf();
         let result = shape_marker_with_skrifa(
             &Marker::String("AB".to_string()),
-            &font_data,
+            &font_data.into(),
             0,
             12.0.as_pt(),
             [0, 0, 0, 255],
@@ -715,7 +714,7 @@ mod tests {
         // font is available.
         let bad_font = Arc::new(vec![0u8; 16]);
         let glyph_run = ShapedGlyphRun {
-            font_data: Arc::clone(&bad_font),
+            font_data: bad_font.into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -754,7 +753,7 @@ mod tests {
         // and continue iterating rather than returning the non-covering font.
         let font_data = load_noto_sans_ttf();
         let glyph_run = ShapedGlyphRun {
-            font_data: Arc::clone(&font_data),
+            font_data: font_data.into(),
             font_index: 0,
             font_size: 12.0_f32.as_pt(),
             color: [0, 0, 0, 255],
@@ -798,7 +797,7 @@ mod tests {
         let result = shape_marker_with_skrifa(
             // marker_skrifa_text(Char(U+E000)) → "\u{E000} " (char + trailing space)
             &Marker::Char('\u{E000}'),
-            &font_data,
+            &font_data.into(),
             0,
             12.0_f32.as_pt(),
             [0, 0, 0, 255],

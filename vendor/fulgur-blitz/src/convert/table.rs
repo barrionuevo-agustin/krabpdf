@@ -261,7 +261,6 @@ mod tests {
         let mut ctx = crate::convert::ConvertContext {
             running_store: &running_store,
             assets: None,
-            font_cache: Default::default(),
             string_set_by_node: Default::default(),
             counter_ops_by_node: Default::default(),
             bookmark_by_node: Default::default(),
@@ -334,7 +333,6 @@ mod tests {
         let mut ctx = crate::convert::ConvertContext {
             running_store: &running_store,
             assets: None,
-            font_cache: Default::default(),
             string_set_by_node: Default::default(),
             counter_ops_by_node: Default::default(),
             bookmark_by_node: Default::default(),

@@ -1,6 +1,6 @@
 [package]
 name = "krabpdf"
-version = "0.1.0-alpha.5"
+version = "0.1.0-alpha.6"
 edition = "2024"
 rust-version = "1.101"
 description = "Render HTML and CSS to PDF with a native Rust engine"
@@ -14,6 +14,8 @@ resolver = "3"
 
 [profile.release]
 opt-level = 2
+lto = "thin"
+codegen-units = 16
 
 [patch.crates-io]
 blitz-dom = { path = "vendor/blitz-dom" }
@@ -27,6 +29,7 @@ default = ["cached-default-stylesheet", "incremental-layout", "prepare-sheets"]
 cached-default-stylesheet = ["blitz-dom/cached-default-stylesheet"]
 single-sheet-writer = []
 incremental-layout = ["blitz-dom/incremental"]
+# Keep the existing feature name for builds selecting the single PDF writer.
 prepare-sheets = ["single-sheet-writer"]
 
 [dependencies]

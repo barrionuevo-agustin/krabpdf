@@ -16,6 +16,6 @@ El benchmark usó los seis documentos en español del catálogo. Cada motor reci
 
 ## Resultados
 
-La corrida del 2026-12-28 registró 294 ensayos y 61.580 PDF validados. KrabPdf se compiló con Rust 1.101.0 a partir del código local de desarrollo. WeasyPrint, sghtmltopdf y HTML2PDF tuvieron fallos de validación. El JSON registra las versiones, los SHA-256 de los HTML y las comprobaciones por ensayo.
+La corrida del 2026-12-28 con KrabPdf `0.1.0-alpha.6` registró 294 ensayos y 65.999 PDF validados. KrabPdf se compiló con Rust 1.101.0. WeasyPrint, sghtmltopdf y HTML2PDF fallaron en algún control de salida o ensayo. El JSON registra las versiones, los SHA-256 de los HTML y las comprobaciones por ensayo.
 
 [Datos por ensayo](https://github.com/barrionuevo-agustin/krabpdf/blob/master/benchmarks/results/specimens-linux.json) · [Reproducir la corrida](https://github.com/barrionuevo-agustin/krabpdf/tree/master/benchmarks#reproducir-el-benchmark-del-specimen-book)

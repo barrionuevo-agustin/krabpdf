@@ -6,7 +6,7 @@ KrabPdf is an open-source Rust engine for converting HTML and CSS to PDF without
 
 ## Render your first PDF
 
-Download and extract `v0.1.0-alpha.5` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.5/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.5/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
+Download and extract `v0.1.0-alpha.6` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.6/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.6/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
 
 Save this as `hello.html` in the extracted directory.
 
@@ -45,7 +45,14 @@ KrabPdf is in alpha. See [HTML and CSS compatibility](docs/guides/en/compatibili
 
 ## Examples and benchmarks
 
-The [Specimen Book](https://barrionuevo-agustin.github.io/krabpdf/#specimens) includes invoices, reports, labels, and other PDFs with their source HTML. The [interactive benchmarks](https://barrionuevo-agustin.github.io/krabpdf/#rendimiento) compare throughput, p95 latency, and peak memory for six documents on Linux. They measure a development build of KrabPdf, with separate results for new and resident processes.
+The [Specimen Book](https://barrionuevo-agustin.github.io/krabpdf/#specimens) includes invoices, reports, labels, and other PDFs with their source HTML. The [interactive benchmarks](https://barrionuevo-agustin.github.io/krabpdf/#rendimiento) compare throughput, p95 latency, and peak memory for six documents on Linux. The latest run measures `0.1.0-alpha.6` in Debian Linux with four logical CPUs.
+
+KrabPdf medians across the six specimens with four concurrent conversions.
+
+| Mode | PDF/s | p95 (ms) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| New process per PDF | 146.44 | 31.53 | 76.98 |
+| Resident REST server | 931.43 | 6.94 | 39.51 |
 
 [Methodology](docs/guides/en/rendimiento.md) · [Trial data](benchmarks/results/specimens-linux.json) · [Reproduction steps](benchmarks/README.md)
 

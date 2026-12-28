@@ -52,7 +52,7 @@ pub fn prepare<'a>(
     }
 
     let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
-    settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(&dom));
+    settings.extend_from(blitz_adapter::extract_gcpm_rules_from_inline_styles(&dom));
     if options.snap_css_page_margins {
         fulgur::gcpm::page_settings::snap_css_page_margins(&mut settings.page_settings);
     }
@@ -94,7 +94,7 @@ pub fn prepare<'a>(
         .into_inner();
     require_selector(&document.dom, options.ready_selector.as_deref())?;
     let mut settings = fulgur::gcpm::parser::parse_gcpm(DEFAULT_PAGE_CSS);
-    settings.extend_from(blitz_adapter::extract_gcpm_from_inline_styles(
+    settings.extend_from(blitz_adapter::extract_gcpm_rules_from_inline_styles(
         &document.dom,
     ));
     // Independent sheets cannot re-evaluate document-wide CSS page counters or anchor targets.

@@ -35,6 +35,7 @@ use crate::surface::{Location, Surface};
 use crate::text::GlyphId;
 use crate::text::{Font, FontContainer, FontIdentifier};
 use crate::util::{Deferred, SipHashable};
+use crate::Data;
 
 /// Settings that should be applied when creating a PDF document.
 #[derive(Clone, Debug)]
@@ -387,13 +388,26 @@ impl SerializeContext {
     }
 
     pub(crate) fn load_shared_font(&mut self, bytes: &Arc<Vec<u8>>, index: u32) -> Option<Font> {
+        self.load_cached_font(Arc::as_ptr(bytes) as usize, index, || Arc::clone(bytes).into())
+    }
+
+    pub(crate) fn load_shared_font_data(&mut self, data: &Data, index: u32) -> Option<Font> {
+        self.load_cached_font(Arc::as_ptr(&data.0) as *const () as usize, index, || data.clone())
+    }
+
+    fn load_cached_font(
+        &mut self,
+        identity: usize,
+        index: u32,
+        data: impl FnOnce() -> Data,
+    ) -> Option<Font> {
         use std::collections::hash_map::Entry;
 
-        let key = (Arc::as_ptr(bytes) as usize, index);
+        let key = (identity, index);
         match self.loaded_fonts.entry(key) {
             Entry::Occupied(entry) => Some(entry.get().clone()),
             Entry::Vacant(entry) => {
-                let font = Font::new(Arc::clone(bytes).into(), index)?;
+                let font = Font::new(data(), index)?;
                 // Font owns the same Arc, so this key cannot be reused while cached.
                 Some(entry.insert(font).clone())
             }

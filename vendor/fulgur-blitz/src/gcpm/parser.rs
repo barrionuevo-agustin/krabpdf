@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, Parser,
     ParserInput, QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser, StyleSheetParser, Token,
@@ -1317,6 +1319,39 @@ fn parse_content_value(input: &mut Parser<'_, '_>) -> Vec<ContentItem> {
 /// - `@page { @<position> { content: ...; } }` blocks are extracted as margin box rules
 /// - All other CSS is preserved verbatim in `cleaned_css`
 pub fn parse_gcpm(css: &str) -> GcpmContext {
+    parse_gcpm_rules(css, true)
+}
+
+pub(crate) fn parse_gcpm_rules(css: &str, retain_cleaned_css: bool) -> GcpmContext {
+    let (mut context, mut edits) = parse_gcpm_source(css);
+    if retain_cleaned_css {
+        context.cleaned_css = build_cleaned_css(css, &mut edits);
+    }
+    context
+}
+
+pub(crate) struct CleanedStylesheet<'a> {
+    css: Cow<'a, str>,
+    edits: Vec<CssEdit>,
+}
+
+impl CleanedStylesheet<'_> {
+    pub(crate) fn into_cleaned_css(mut self) -> String {
+        if self.edits.is_empty() {
+            self.css.into_owned()
+        } else {
+            build_cleaned_css(&self.css, &mut self.edits)
+        }
+    }
+}
+
+/// Parse the mappings once and keep the original stylesheet until a consumer needs its cleaned CSS.
+pub(crate) fn parse_gcpm_deferred(css: Cow<'_, str>) -> (GcpmContext, CleanedStylesheet<'_>) {
+    let (context, edits) = parse_gcpm_source(&css);
+    (context, CleanedStylesheet { css, edits })
+}
+
+fn parse_gcpm_source(css: &str) -> (GcpmContext, Vec<CssEdit>) {
     let mut margin_boxes = Vec::new();
     let mut running_mappings = Vec::new();
     let mut string_set_mappings = Vec::new();
@@ -1350,20 +1385,20 @@ pub fn parse_gcpm(css: &str) -> GcpmContext {
         }
     }
 
-    // Build cleaned_css by applying edits to the original CSS.
-    let cleaned_css = build_cleaned_css(css, &mut edits);
-
-    GcpmContext {
-        margin_boxes,
-        running_mappings,
-        string_set_mappings,
-        counter_mappings,
-        content_counter_mappings,
-        static_content_mappings,
-        page_settings,
-        bookmark_mappings,
-        cleaned_css,
-    }
+    (
+        GcpmContext {
+            margin_boxes,
+            running_mappings,
+            string_set_mappings,
+            counter_mappings,
+            content_counter_mappings,
+            static_content_mappings,
+            page_settings,
+            bookmark_mappings,
+            cleaned_css: String::new(),
+        },
+        edits,
+    )
 }
 
 /// A minimal `AtRuleParser`/`QualifiedRuleParser` pair used only to scan for
@@ -1621,10 +1656,9 @@ pub(crate) fn extract_top_level_import_hrefs(css: &str) -> Vec<String> {
     };
     let mut input = ParserInput::new(css);
     let mut input = Parser::new(&mut input);
-    let iter = StyleSheetParser::new(&mut input, &mut scanner);
-    for item in iter {
-        let _ = item;
-    }
+    let mut iter = StyleSheetParser::new(&mut input, &mut scanner);
+    // The first terminating rule permanently closes the import zone.
+    while !iter.parser.seen_non_import && iter.next().is_some() {}
     out
 }
 

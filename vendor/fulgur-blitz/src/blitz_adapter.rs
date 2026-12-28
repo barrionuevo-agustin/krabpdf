@@ -438,7 +438,7 @@ fn parse_inner(
             source_cache: parley::fontique::SourceCache::new(Default::default()),
         };
         for data in font_data {
-            let blob: parley::fontique::Blob<u8> = (**data).clone().into();
+            let blob = parley::fontique::Blob::new(data.clone());
             ctx.collection.register_fonts(blob, None);
         }
         Some(ctx)
@@ -854,17 +854,70 @@ pub fn relayout_position_fixed(doc: &mut HtmlDocument, viewport_w_px: f32, viewp
 /// contain `@import url(...) media;` only, so `parse_gcpm` returns an empty
 /// context for them — harmless and intentionally not filtered.
 pub fn extract_gcpm_from_inline_styles(doc: &HtmlDocument) -> crate::gcpm::GcpmContext {
+    extract_inline_gcpm(doc, true)
+}
+
+/// Read inline GCPM rules for consumers that only need the page and counter settings.
+pub fn extract_gcpm_rules_from_inline_styles(doc: &HtmlDocument) -> crate::gcpm::GcpmContext {
+    extract_inline_gcpm(doc, false)
+}
+
+fn extract_inline_gcpm(doc: &HtmlDocument, retain_cleaned_css: bool) -> crate::gcpm::GcpmContext {
     let mut out = crate::gcpm::GcpmContext::default();
-    let root = doc.root_element();
-    walk_for_inline_styles(doc, root.id, &mut out, 0);
+    walk_for_inline_styles(doc, doc.root_element().id, 0, &mut |css| {
+        out.extend_from(crate::gcpm::parser::parse_gcpm_rules(&css, retain_cleaned_css));
+    });
     out
 }
 
-fn walk_for_inline_styles(
+/// Collect the rules for the render pass. Margin boxes can come from any stylesheet, so
+/// keep each inline source available until all of their mappings have been collected.
+pub(crate) fn extract_gcpm_for_render(
     doc: &HtmlDocument,
+    has_external_margin_boxes: bool,
+) -> crate::gcpm::GcpmContext {
+    if has_external_margin_boxes {
+        return extract_gcpm_from_inline_styles(doc);
+    }
+
+    let mut out = crate::gcpm::GcpmContext::default();
+    let mut stylesheets = Vec::new();
+    walk_for_inline_styles(doc, doc.root_element().id, 0, &mut |css| {
+        let (context, stylesheet) = crate::gcpm::parser::parse_gcpm_deferred(css);
+        out.extend_from(context);
+        stylesheets.push(stylesheet);
+    });
+    if !out.margin_boxes.is_empty() {
+        for stylesheet in stylesheets {
+            out.append_cleaned_css(stylesheet.into_cleaned_css());
+        }
+    }
+    out
+}
+
+fn inline_style_text<'a>(doc: &'a HtmlDocument, node: &Node) -> std::borrow::Cow<'a, str> {
+    let mut parts = node.children.iter().filter_map(|&id| match &doc.get_node(id)?.data {
+        blitz_dom::node::NodeData::Text(text) => Some(&*text.content),
+        _ => None,
+    });
+    let first = parts.next().unwrap_or_default();
+    let Some(second) = parts.next() else {
+        return std::borrow::Cow::Borrowed(first);
+    };
+    let mut css = String::with_capacity(first.len() + second.len());
+    css.push_str(first);
+    css.push_str(second);
+    for part in parts {
+        css.push_str(part);
+    }
+    std::borrow::Cow::Owned(css)
+}
+
+fn walk_for_inline_styles<'a>(
+    doc: &'a HtmlDocument,
     node_id: usize,
-    out: &mut crate::gcpm::GcpmContext,
     depth: usize,
+    visit: &mut impl FnMut(std::borrow::Cow<'a, str>),
 ) {
     if depth >= MAX_DOM_DEPTH {
         return;
@@ -875,24 +928,16 @@ fn walk_for_inline_styles(
     if let Some(el) = node.element_data()
         && el.name.local.as_ref() == "style"
     {
-        let mut css = String::new();
-        for &child_id in &node.children {
-            if let Some(child) = doc.get_node(child_id)
-                && let blitz_dom::node::NodeData::Text(t) = &child.data
-            {
-                css.push_str(&t.content);
-            }
-        }
+        let css = inline_style_text(doc, node);
         if !css.is_empty() {
-            let ctx = crate::gcpm::parser::parse_gcpm(&css);
-            out.extend_from(ctx);
+            visit(css);
         }
         // `<style>` element children are text nodes only — no need to
         // recurse into them.
         return;
     }
     for &child_id in &node.children {
-        walk_for_inline_styles(doc, child_id, out, depth + 1);
+        walk_for_inline_styles(doc, child_id, depth + 1, visit);
     }
 }
 
@@ -931,14 +976,7 @@ fn walk_for_inline_styles_by_node(
     if let Some(el) = node.element_data()
         && el.name.local.as_ref() == "style"
     {
-        let mut css = String::new();
-        for &child_id in &node.children {
-            if let Some(child) = doc.get_node(child_id)
-                && let blitz_dom::node::NodeData::Text(t) = &child.data
-            {
-                css.push_str(&t.content);
-            }
-        }
+        let css = inline_style_text(doc, node);
         if !css.is_empty() {
             out.insert(node_id, parse_gcpm_with_style_imports(&css, base_path));
         }
@@ -987,14 +1025,7 @@ fn walk_for_style_import_presence(doc: &HtmlDocument, node_id: usize, depth: usi
     if let Some(el) = node.element_data()
         && el.name.local.as_ref() == "style"
     {
-        let mut css = String::new();
-        for &child_id in &node.children {
-            if let Some(child) = doc.get_node(child_id)
-                && let blitz_dom::node::NodeData::Text(t) = &child.data
-            {
-                css.push_str(&t.content);
-            }
-        }
+        let css = inline_style_text(doc, node);
         return !crate::gcpm::parser::extract_top_level_import_hrefs(&css).is_empty();
     }
     node.children

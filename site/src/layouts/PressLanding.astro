@@ -2,9 +2,7 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import PressSite from './PressSite.astro';
 import BenchmarkTable, { publishBenchmark } from '../components/press/BenchmarkTable';
-import EngineFeatures from '../components/press/EngineFeatures.astro';
 import IntegrationExamples from '../components/press/IntegrationExamples';
-import RenderDemo from '../components/press/RenderDemo.astro';
 import SpecimenGallery from '../components/press/SpecimenGallery.astro';
 import { specimenCount } from '../components/press/specimens';
 import { guidePath, type Locale } from '../i18n';
@@ -29,8 +27,6 @@ const copy = {
     integrate: ['Integrá', 'KrabPdf.'],
     integrationDetail: 'Usá el motor desde Rust, llamalo desde la terminal o .NET, o desplegalo como un servicio REST o gRPC.',
     docs: 'Leer la documentación',
-    workshop: 'Probá otros documentos',
-    workshopDetail: 'Elegí un documento, inspeccioná su HTML y abrí el PDF que produjo el motor.',
   },
   en: {
     title: 'KrabPdf · HTML and CSS to vector PDF in Rust',
@@ -46,8 +42,6 @@ const copy = {
     integrate: ['Integrate', 'KrabPdf.'],
     integrationDetail: 'Use the engine from Rust, call it from the CLI or .NET, or deploy it as a REST or gRPC service.',
     docs: 'Read the documentation',
-    workshop: 'Try other documents',
-    workshopDetail: 'Choose a document, inspect its HTML, and open the PDF produced by the engine.',
   },
 }[locale];
 ---
@@ -97,26 +91,4 @@ const copy = {
     </header>
     <IntegrationExamples client:visible locale={locale} />
   </section>
-
-  <details class="editorial-wrap editorial-workshop" id="taller">
-    <summary>{copy.workshop}</summary>
-    <p>{copy.workshopDetail}</p>
-    <RenderDemo locale={locale} />
-    <EngineFeatures locale={locale} />
-  </details>
 </PressSite>
-
-<script>
-  const workshop = document.querySelector<HTMLDetailsElement>('#taller');
-  if (workshop) {
-    const revealTarget = () => {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target && target !== workshop && workshop.contains(target) && !workshop.open) {
-        workshop.open = true;
-        target.scrollIntoView();
-      }
-    };
-    revealTarget();
-    window.addEventListener('hashchange', revealTarget);
-  }
-</script>

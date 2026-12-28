@@ -264,12 +264,6 @@
 .editorial .integration-number, .editorial .integration-code .syntax-string { color: var(--muted); }
 .editorial .integration-code .syntax-tag { color: var(--oxide); }
 
-.editorial-workshop { padding-bottom: clamp(18px, 3vw, 32px); }
-.editorial-workshop summary { width: fit-content; padding-block: 9px; cursor: pointer; font-size: .9375rem; }
-.editorial-workshop summary:hover { color: var(--oxide); }
-.editorial-workshop > p { padding-bottom: 14px; color: var(--muted); }
-.editorial-workshop .proof-demo { margin-bottom: 20px; }
-
 .editorial-footer { padding-block: 14px 0; color: var(--paper); background: var(--ink); }
 .editorial-footer-bar, .editorial-footer-bar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(10px, 2vw, 24px); }
 .editorial-footer-bar { justify-content: space-between; border-bottom: 1px solid #ffffff50; }

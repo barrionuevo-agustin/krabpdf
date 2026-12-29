@@ -48,3 +48,7 @@ For a shared deployment, use a proxy that handles authentication and TLS for RES
 ## Limits
 
 The default HTML limit is 4 MiB. REST accepts `maxHtmlBytes` for static HTML when JavaScript is disabled, within the 8 MiB request body limit. For gRPC, the HTML limit is 4 MiB and the request limit is 8 MiB. Both protocols cap PDF responses at 32 MiB. When all workers are busy, new conversions receive HTTP `429` or gRPC `RESOURCE_EXHAUSTED`. Health checks remain available.
+
+In development builds, the deadline starts when the server admits the render. If the deadline expires, `timeoutMs` in REST returns HTTP `504` and `timeout_ms` in gRPC returns `DEADLINE_EXCEEDED`. gRPC also accepts the `grpc-timeout` header and uses the shorter limit.
+
+If the client disconnects from REST or cancels the gRPC stream, the server signals the render to stop. After a cancellation or timeout, the worker becomes available when the renderer exits. Some layout phases can keep running until the next cancellation checkpoint.

@@ -1517,10 +1517,14 @@ name = "krabpdf-server"
 version = "0.1.0-alpha.6"
 dependencies = [
  "axum",
+ "hyper",
+ "hyper-util",
  "krabpdf",
+ "lopdf",
  "prost",
  "protoc-bin-vendored",
  "serde",
+ "serde_json",
  "tokio",
  "tonic",
  "tonic-prost",

@@ -87,6 +87,16 @@ impl Default for RenderOptions {
 }
 
 impl RenderOptions {
+    /// Validated time limit for a render.
+    pub fn render_timeout(&self) -> Result<Duration, RenderError> {
+        if !(1..=MAX_TIMEOUT_MS).contains(&self.timeout_ms) {
+            return Err(RenderError::InvalidInput(
+                "timeoutMs must be between 1 and 120000",
+            ));
+        }
+        Ok(Duration::from_millis(self.timeout_ms))
+    }
+
     /// Maximum number of UTF-8 bytes accepted for the HTML input.
     pub fn html_byte_limit(&self) -> Result<usize, RenderError> {
         let maximum = if self.java_script {
@@ -155,11 +165,7 @@ pub fn render_cancellable(
     if html.len() > options.html_byte_limit()? {
         return Err(RenderError::Limit("HTML exceeds the input size limit"));
     }
-    if options.timeout_ms == 0 || options.timeout_ms > MAX_TIMEOUT_MS {
-        return Err(RenderError::InvalidInput(
-            "timeoutMs must be between 1 and 120000",
-        ));
-    }
+    let timeout = options.render_timeout()?;
     if options
         .ready_selector
         .as_ref()
@@ -169,7 +175,7 @@ pub fn render_cancellable(
     }
 
     let budget = RenderBudget {
-        deadline: Instant::now() + Duration::from_millis(options.timeout_ms),
+        deadline: Instant::now() + timeout,
         cancellation: cancellation.clone(),
     };
     budget.check()?;

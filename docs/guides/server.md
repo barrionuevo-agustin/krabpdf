@@ -48,3 +48,7 @@ Para un despliegue compartido, usá un proxy que aplique autenticación y TLS a 
 ## Límites
 
 El límite predeterminado de HTML es de 4 MiB. REST acepta `maxHtmlBytes` para HTML estático con JavaScript desactivado, dentro del límite de 8 MiB del cuerpo de la solicitud. En gRPC, el límite de HTML es de 4 MiB y el de la solicitud es de 8 MiB. Ambos protocolos limitan el PDF de respuesta a 32 MiB. Si todos los trabajadores están ocupados, las solicitudes nuevas reciben HTTP `429` o gRPC `RESOURCE_EXHAUSTED`. Las comprobaciones de salud siguen disponibles.
+
+En la compilación en desarrollo, el plazo empieza cuando el servidor admite el renderizado. `timeoutMs` en REST y `timeout_ms` en gRPC devuelven HTTP `504` y gRPC `DEADLINE_EXCEEDED`, respectivamente, si se agota el plazo. gRPC también acepta la cabecera `grpc-timeout` y aplica el menor de los dos límites.
+
+Si el cliente cierra la conexión REST o cancela el stream gRPC, el servidor solicita la cancelación del renderizado. Tanto al cancelar como al vencer el plazo, el trabajador vuelve a estar disponible cuando sale el motor. Algunas fases de composición pueden seguir ejecutándose hasta su próximo punto de comprobación.

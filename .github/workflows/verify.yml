@@ -257,6 +257,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: krabpdf-nuget
@@ -280,7 +283,13 @@ jobs:
           zip -j artifacts/krabpdf-win-x64.zip artifacts/win-x64/krabpdf.exe artifacts/win-x64/krabpdf-server.exe
           chmod +x artifacts/linux-x64/krabpdf artifacts/linux-x64/krabpdf-server
           tar -czf artifacts/krabpdf-linux-x64.tar.gz -C artifacts/linux-x64 krabpdf krabpdf-server
-          flags=(--verify-tag --generate-notes)
+          flags=(--verify-tag)
+          notes="docs/releases/$TAG.md"
+          if [[ -f "$notes" ]]; then
+            flags+=(--title "$TAG" --notes-file "$notes")
+          else
+            flags+=(--generate-notes)
+          fi
           if [[ "${TAG#v}" == *-* ]]; then
             flags+=(--prerelease)
           fi

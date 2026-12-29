@@ -5,7 +5,7 @@ description: Run KrabPdf as an HTTP and gRPC service.
 
 # REST and gRPC server
 
-The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.6)
+The release archive includes `krabpdf-server` for Linux x64 and `krabpdf-server.exe` for Windows x64. Extract the binary and run it on the server. The Linux build is verified on Ubuntu 24.04. [Download KrabPdf](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-beta.1)
 
 You can also start the service from the repository with Rust 1.101 or later.
 
@@ -34,7 +34,7 @@ cargo run --locked -p krabpdf-server --example render_grpc -- \
   http://127.0.0.1:8080 document.html document.pdf
 ```
 
-[Protobuf contract for v0.1.0-alpha.6](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-alpha.6/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+[Protobuf contract for v0.1.0-beta.1](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-beta.1/server/proto/render.proto) · [Current development contract](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
 
 ## Container
 
@@ -49,6 +49,6 @@ For a shared deployment, use a proxy that handles authentication and TLS for RES
 
 The default HTML limit is 4 MiB. REST accepts `maxHtmlBytes` for static HTML when JavaScript is disabled, within the 8 MiB request body limit. For gRPC, the HTML limit is 4 MiB and the request limit is 8 MiB. Both protocols cap PDF responses at 32 MiB. When all workers are busy, new conversions receive HTTP `429` or gRPC `RESOURCE_EXHAUSTED`. Health checks remain available.
 
-In development builds, the deadline starts when the server admits the render. If the deadline expires, `timeoutMs` in REST returns HTTP `504` and `timeout_ms` in gRPC returns `DEADLINE_EXCEEDED`. gRPC also accepts the `grpc-timeout` header and uses the shorter limit.
+The deadline starts when the server admits the render. At the deadline, REST returns HTTP `504` and gRPC returns `DEADLINE_EXCEEDED`. Set the limit with `timeoutMs` in REST or `timeout_ms` in gRPC. gRPC also accepts the `grpc-timeout` header and uses the shorter limit.
 
 If the client disconnects from REST or cancels the gRPC stream, the server signals the render to stop. After a cancellation or timeout, the worker becomes available when the renderer exits. Some layout phases can keep running until the next cancellation checkpoint.

@@ -6,7 +6,7 @@ body:
     attributes:
       label: KrabPdf version
       description: Enter the release, package version, or commit you tested.
-      placeholder: 0.1.0-alpha.5
+      placeholder: 0.1.0-beta.1
     validations:
       required: true
 

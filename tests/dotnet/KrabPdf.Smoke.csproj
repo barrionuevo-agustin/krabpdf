@@ -8,6 +8,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="KrabPdf" Version="0.1.0-alpha.6" />
+    <PackageReference Include="KrabPdf" Version="0.1.0-beta.1" />
   </ItemGroup>
 </Project>

@@ -5,7 +5,7 @@ description: KrabPdf beta coverage and differences between the CLI, Rust, .NET, 
 
 # HTML, CSS, and JavaScript compatibility
 
-The beta covers print templates that your application controls, such as invoices, reports, and labels. This guide describes the development build. [Published v0.1.0-alpha.6 release](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.6)
+The beta covers print templates that your application controls, such as invoices, reports, and labels. [v0.1.0-beta.1 release](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-beta.1)
 
 ## HTML and resources
 
@@ -49,7 +49,7 @@ Every interface provides the same page, JavaScript, readiness, and render timeou
 
 To exceed 4 MiB, disable JavaScript and set the HTML limit through an interface that supports it. REST and gRPC cap PDF responses at **32 MiB**.
 
-The render timeout accepts 1–120,000 ms and defaults to 30,000 ms. In the development server, a timeout returns HTTP `504` or gRPC `DEADLINE_EXCEEDED`. gRPC can shorten the deadline with `grpc-timeout`. In Rust, use `render_cancellable` with a `CancellationToken`, and in .NET pass the cancellation token to `RenderAsync`. The CLI reports errors through stderr and its exit code. [Server guide](https://barrionuevo-agustin.github.io/krabpdf/docs/server/#limits) · [Protobuf schema](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+The render timeout accepts 1–120,000 ms and defaults to 30,000 ms. The server returns HTTP `504` or gRPC `DEADLINE_EXCEEDED` on timeout. gRPC can shorten the deadline with `grpc-timeout`. In Rust, use `render_cancellable` with a `CancellationToken`, and in .NET pass the cancellation token to `RenderAsync`. The CLI reports errors through stderr and its exit code. [Server guide](https://barrionuevo-agustin.github.io/krabpdf/docs/server/#limits) · [Protobuf schema](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-beta.1/server/proto/render.proto)
 
 ## Print calibration
 

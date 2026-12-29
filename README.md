@@ -6,7 +6,7 @@ KrabPdf is an open-source Rust engine for converting HTML and CSS to PDF without
 
 ## Render your first PDF
 
-Download and extract `v0.1.0-alpha.6` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.6/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-alpha.6/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
+Download and extract `v0.1.0-beta.1` for [Windows x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-beta.1/krabpdf-win-x64.zip) or [Linux x64](https://github.com/barrionuevo-agustin/krabpdf/releases/download/v0.1.0-beta.1/krabpdf-linux-x64.tar.gz). The CLI runs without a Rust installation. The Linux archive is verified on Ubuntu 24.04.
 
 Save this as `hello.html` in the extracted directory.
 
@@ -41,7 +41,7 @@ On Linux, run
 | REST and gRPC | Rendering from a separate service | [Server](docs/guides/en/server.md) |
 | Rust | Calling the renderer directly from a checkout | [Rust example](docs/guides/en/getting-started.md#rust) |
 
-KrabPdf is in alpha. The [beta compatibility guide](docs/guides/en/compatibility.md) describes the planned coverage for HTML, CSS, and JavaScript and the limits of each interface.
+KrabPdf is in beta for controlled print templates. The [compatibility guide](docs/guides/en/compatibility.md) describes HTML, CSS, and JavaScript coverage and the limits of each interface.
 
 ## Examples and benchmarks
 

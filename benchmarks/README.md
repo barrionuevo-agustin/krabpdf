@@ -2,6 +2,8 @@
 
 La suite mide los seis documentos del catálogo. La compilación de Astro exporta el HTML, CSS y las fuentes embebidas de la vista impresa en español. El informe guarda el SHA-256 de cada archivo.
 
+El ejemplo mide la beta actual. Para reproducir la medición publicada, usá el checkout de `v0.1.0-alpha.6` y pasá `--version 0.1.0-alpha.6`.
+
 ```bash
 npm --prefix site ci
 npm --prefix site run build
@@ -19,7 +21,7 @@ docker run --rm --init --network none --cpuset-cpus 0-3 --shm-size 512m \
   krabpdf-specimen-benchmark \
   --krabpdf /usr/local/bin/krabpdf \
   --server /usr/local/bin/krabpdf-server \
-  --version 0.1.0-alpha.6 \
+  --version 0.1.0-beta.1 \
   --chromium /usr/bin/chromium-headless-shell \
   --weasyprint /usr/bin/weasyprint \
   --sghtmltopdf /usr/local/bin/sghtmltopdf \

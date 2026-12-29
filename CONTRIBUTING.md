@@ -36,7 +36,7 @@ Open the pull request against `master`. Describe the change, link the issue if o
 
 ## Releases
 
-Update the version in the workspace packages, the lockfile, the NuGet project and smoke test, and the installation examples. Once the changes are on `master`, push a matching version tag such as `v0.1.0-alpha.4`.
+Update the version in the workspace packages, the lockfile, the NuGet project and smoke test, and the installation examples. Save the GitHub release notes in `docs/releases/<tag>.md`. Push the release commit to `master` and push a matching version tag such as `v0.1.0-beta.1`.
 
 The verification workflow builds the Windows and Linux binaries, packs NuGet with the Windows, glibc, and musl native libraries, and tests the installed package on .NET 8 and .NET 10 for all three runtimes. A version tag publishes the archives and the package on GitHub Releases and sends the package to NuGet.org.
 

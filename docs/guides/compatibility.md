@@ -5,7 +5,7 @@ description: Cobertura de la beta de KrabPdf y diferencias entre la CLI, Rust, .
 
 # Compatibilidad HTML, CSS y JavaScript
 
-La beta está orientada a plantillas de impresión que controla tu aplicación, como facturas, informes y etiquetas. Esta guía describe el alcance de la compilación en desarrollo. [Versión publicada v0.1.0-alpha.6](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-alpha.6)
+La beta está orientada a plantillas de impresión que controla tu aplicación, como facturas, informes y etiquetas. [Versión v0.1.0-beta.1](https://github.com/barrionuevo-agustin/krabpdf/releases/tag/v0.1.0-beta.1)
 
 ## HTML y recursos
 
@@ -49,7 +49,7 @@ Todas las interfaces usan las mismas opciones de página, JavaScript, comprobaci
 
 Para superar 4 MiB, desactivá JavaScript y configurá el límite de HTML en la interfaz que lo admita. REST y gRPC limitan la respuesta PDF a **32 MiB**.
 
-El plazo de renderizado admite de 1 a 120.000 ms y vale 30.000 ms por defecto. En el servidor en desarrollo, un vencimiento devuelve HTTP `504` o gRPC `DEADLINE_EXCEEDED`. gRPC puede acortarlo con `grpc-timeout`. En Rust usá `render_cancellable` con un `CancellationToken`, y en .NET pasá el token de cancelación a `RenderAsync`. La CLI comunica los fallos por stderr y el código de salida. [Guía del servidor](https://barrionuevo-agustin.github.io/krabpdf/es/docs/server/#límites) · [Contrato Protobuf](https://github.com/barrionuevo-agustin/krabpdf/blob/master/server/proto/render.proto)
+El plazo de renderizado admite de 1 a 120.000 ms y vale 30.000 ms por defecto. En el servidor, un vencimiento devuelve HTTP `504` o gRPC `DEADLINE_EXCEEDED`. gRPC puede acortarlo con `grpc-timeout`. En Rust usá `render_cancellable` con un `CancellationToken`, y en .NET pasá el token de cancelación a `RenderAsync`. La CLI comunica los fallos por stderr y el código de salida. [Guía del servidor](https://barrionuevo-agustin.github.io/krabpdf/es/docs/server/#límites) · [Contrato Protobuf](https://github.com/barrionuevo-agustin/krabpdf/blob/v0.1.0-beta.1/server/proto/render.proto)
 
 ## Calibración de impresión
 

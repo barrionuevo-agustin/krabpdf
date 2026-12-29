@@ -41,7 +41,7 @@ On Linux, run
 | REST and gRPC | Rendering from a separate service | [Server](docs/guides/en/server.md) |
 | Rust | Calling the renderer directly from a checkout | [Rust example](docs/guides/en/getting-started.md#rust) |
 
-KrabPdf is in alpha. See [HTML and CSS compatibility](docs/guides/en/compatibility.md) for print options, embedded resources, and JavaScript limits.
+KrabPdf is in alpha. The [beta compatibility guide](docs/guides/en/compatibility.md) describes the planned coverage for HTML, CSS, and JavaScript and the limits of each interface.
 
 ## Examples and benchmarks
 

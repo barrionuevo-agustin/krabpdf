@@ -175,9 +175,12 @@ jobs:
           if-no-files-found: error
 
   installed-nuget:
+    name: Installed NuGet (${{ matrix.rid }}, .NET ${{ matrix.dotnet }})
     needs: package
     strategy:
       matrix:
+        runner: [windows-latest, ubuntu-24.04]
+        dotnet: ['8', '10']
         include:
           - runner: windows-latest
             rid: win-x64
@@ -187,8 +190,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        id: dotnet
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: ${{ matrix.dotnet }}.0.x
       - uses: actions/download-artifact@v4
         with:
           name: krabpdf-nuget
@@ -198,20 +202,30 @@ jobs:
           name: smoke-pdf-${{ matrix.rid }}
           path: artifacts/expected
       - shell: pwsh
+        working-directory: tests/dotnet
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/krabpdf-smoke-packages
+          SMOKE_FRAMEWORK: net${{ matrix.dotnet }}.0
+          SMOKE_SDK: ${{ steps.dotnet.outputs.dotnet-version }}
         run: |
-          $feed = Join-Path (Get-Location) 'artifacts/nuget'
-          dotnet restore tests/dotnet/KrabPdf.Smoke.csproj --source $feed
+          @{ sdk = @{ version = $env:SMOKE_SDK; rollForward = 'disable' } } | ConvertTo-Json -Compress | Set-Content -LiteralPath global.json
+          $feed = Join-Path $env:GITHUB_WORKSPACE 'artifacts/nuget'
+          dotnet restore KrabPdf.Smoke.csproj --source $feed "-p:TargetFramework=$env:SMOKE_FRAMEWORK"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $source = Join-Path (Get-Location) 'tests/dotnet/smoke.html'
-          $output = Join-Path (Get-Location) 'artifacts/smoke.pdf'
-          dotnet run --no-restore --project tests/dotnet/KrabPdf.Smoke.csproj -- $source $output
+          $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/smoke.pdf'
+          dotnet run --no-restore --project KrabPdf.Smoke.csproj --framework $env:SMOKE_FRAMEWORK -- smoke.html $output
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ((Get-FileHash $output).Hash -ne (Get-FileHash artifacts/expected/cli.pdf).Hash) {
+          $expected = Join-Path $env:GITHUB_WORKSPACE 'artifacts/expected/cli.pdf'
+          if ((Get-FileHash $output).Hash -ne (Get-FileHash $expected).Hash) {
             throw 'The installed NuGet and CLI produced different files'
           }
 
   installed-nuget-musl:
+    name: Installed NuGet (linux-musl-x64, .NET ${{ matrix.dotnet }})
     needs: package
+    strategy:
+      matrix:
+        dotnet: ['8', '10']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -221,15 +235,19 @@ jobs:
           path: artifacts/nuget
       - name: Install and exercise the NuGet package on Alpine
         shell: bash
+        env:
+          SMOKE_FRAMEWORK: net${{ matrix.dotnet }}.0
+          SDK_IMAGE: mcr.microsoft.com/dotnet/sdk:${{ matrix.dotnet }}.0-alpine
         run: |
           docker run --rm \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" \
-            mcr.microsoft.com/dotnet/sdk:10.0-alpine sh -ec '
+            --env SMOKE_FRAMEWORK \
+            "$SDK_IMAGE" sh -ec '
               apk add --no-cache fontconfig font-liberation
               cp -R /src/tests/dotnet /tmp/smoke
               cd /tmp/smoke
-              dotnet restore --source /src/artifacts/nuget
-              dotnet run --no-restore -- smoke.html smoke.pdf
+              dotnet restore --source /src/artifacts/nuget "-p:TargetFramework=$SMOKE_FRAMEWORK"
+              dotnet run --no-restore --framework "$SMOKE_FRAMEWORK" -- smoke.html smoke.pdf
             '
 
   release:

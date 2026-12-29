@@ -35,4 +35,4 @@ catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
     Console.WriteLine("Cancellation reached the native renderer.");
 }
 
-Console.WriteLine($"Rendered {pdf.Length} PDF bytes from the installed package.");
+Console.WriteLine($"Rendered {pdf.Length} PDF bytes from the installed package on .NET {Environment.Version}.");

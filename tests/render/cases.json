@@ -1,0 +1,53 @@
+{
+  "specimen": {
+    "certificado": {"text": ["Lucía Montes", "FOLIO EF–2026–024", "01 / 01"]},
+    "etiqueta": {"text": ["Rosario", "DESTINATARIO", "01 / 01"], "barcode": "FM0248", "visual": [1]},
+    "factura": {"text": ["Dirección de arte", "TOTAL EUR", "€ 2.400", "01 / 01"], "visual": [1]},
+    "ficha": {"text": ["Placa de montaje", "180 × 90 × 4 mm", "01 / 01"]},
+    "informe": {"text": ["Informe financiero", "€ 128,4k", "MAR ABR MAY JUN", "01 / 01"], "visual": [1]},
+    "proyecto": {"text": ["Edición de otoño", "Cronograma", "01 / 01"]},
+    "en/certificate": {"text": ["Lucía Montes", "REF. EF–2026–024", "01 / 01"]},
+    "en/financial-report": {"text": ["Financial report", "€ 128.4k", "MAR APR MAY JUN", "01 / 01"]},
+    "en/invoice": {"text": ["Art direction", "TOTAL EUR", "€ 2,400", "01 / 01"]},
+    "en/project-plan": {"text": ["Autumn edition", "Schedule", "01 / 01"]},
+    "en/shipping-label": {"text": ["Rosario", "RECIPIENT", "01 / 01"], "barcode": "FM0248"},
+    "en/technical-datasheet": {"text": ["Mounting plate", "180 × 90 × 4 mm", "01 / 01"]}
+  },
+  "print-center": {
+    "calibrated-dispatch-note": {
+      "profile": "calibrated", "text": ["REM-CAL-00001", "Ingreso lateral", "3 Caja de repuestos"], "visual": [1]
+    },
+    "dispatch-note": {
+      "profile": "dispatch", "text": ["Depósito 2, Av. de Ejemplo 58", "LOTE-081", "Ingresar por portón lateral."]
+    },
+    "health-bundle": {
+      "profile": "clinical", "reference": "QA-PAQUETE-001", "pages": 2,
+      "pageText": {"1": ["Orden de estudios", "QA-DOCUMENTO-001"], "2": ["Indicaciones de prueba", "QA-DOCUMENTO-002"]},
+      "imagePages": [1], "visual": [1, 2]
+    },
+    "health-print-logo": {
+      "profile": "clinical", "text": ["Orden de estudios", "Ecografía abdominal completa."], "imagePages": [1], "visual": [1]
+    },
+    "health-print-multipage": {
+      "profile": "clinical", "pages": 7, "clinicalLines": [14, 7], "imagePages": [1],
+      "pageText": {"1": ["Indicaciones clínicas"], "7": ["MUESTRA DE PRUEBA SIN VALIDEZ CLÍNICA."]}, "visual": [1, 4, 7]
+    },
+    "health-print-name": {
+      "profile": "clinical", "text": ["Clínica de Prueba - Documentación QA", "Hemograma completo y glucemia."], "imagePages": []
+    },
+    "invoice": {
+      "profile": "invoice", "pages": 2, "invoiceRows": [[1, 3]], "text": ["0001-00001234", "18.150,00"],
+      "barcode": "https://example.test/comprobante/0001-00001234"
+    },
+    "invoice-multipage": {
+      "profile": "invoice", "pages": 10, "invoiceRows": [[1, 17], [18, 33], [34, 49], [50, 65], [66, 72]],
+      "text": ["0001-00001234", "435.600,00"], "barcode": "https://example.test/comprobante/0001-00001234",
+      "visual": [1, 5, 6, 10]
+    },
+    "payment-order": {"text": ["OP-00219", "FC-00120", "Firma Autorizada"]},
+    "payment-receipt-void": {"text": ["R-00127", "Duplicado de prueba", "ANULADO"], "visual": [1]},
+    "payment-receipt": {"text": ["R-00127", "TOTAL RECIBIDO", "18.000,00"], "absent": ["ANULADO"]},
+    "purchase-order": {"text": ["OC-00021", "REP-003", "Entregar en depósito."]},
+    "quote": {"text": ["P-000045", "Artículo de prueba 03", "Entrega dentro de cinco días hábiles."]}
+  }
+}

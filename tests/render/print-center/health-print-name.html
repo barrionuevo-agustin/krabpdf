@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Orden de estudios</title>
+        <style>
+        @page { size: A4; margin: 16mm 17mm 18mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #17212b; background: white; font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.5; overflow-wrap: anywhere; }
+        header { border-bottom: 1px solid #b8c0c7; padding-bottom: 6mm; margin-bottom: 6mm; }
+        .brand { max-width: 65mm; max-height: 22mm; object-fit: contain; object-position: left center; }
+        .business-name { margin: 0; font-size: 18pt; font-weight: 600; }
+        .muted { color: #56616b; font-size: 9pt; }
+        .pre-line { white-space: pre-line; }
+        h1 { font-size: 19pt; line-height: 1.2; margin: 0 0 2mm; }
+        .reference { margin: 0 0 6mm; }
+        .patient { padding: 4mm 0; border-top: 1px solid #dce0e4; border-bottom: 1px solid #dce0e4; margin-bottom: 7mm; break-inside: avoid; }
+        .prescriber { margin-bottom: 4mm; break-inside: avoid; }
+        p { margin: 1mm 0; }
+        h2 { font-size: 11pt; margin: 6mm 0 2mm; break-after: avoid; }
+        .content-line { white-space: pre-wrap; orphans: 3; widows: 3; margin: 0 0 3mm; }
+        .signature { margin-top: 20mm; padding-top: 3mm; width: 85mm; max-width: 100%; border-top: 1px solid #737e88; break-inside: avoid; }
+        footer { border-top: 1px solid #dce0e4; margin-top: 8mm; padding-top: 3mm; font-size: 8pt; color: #56616b; break-inside: avoid; }
+    </style>
+
+</head>
+<body>
+        <header>
+        <p class="business-name">Cl&#xED;nica de Prueba - Documentaci&#xF3;n QA</p>
+            <p class="muted pre-line">Av. de prueba 123, C&#xF3;rdoba, Argentina&#xA;Tel. &#x2B;54 351 000 0000</p>
+    </header>
+    <main>
+        <h1>Orden de estudios</h1>
+        <p class="reference muted">15/10/2026 09:30 · Ref. QA-DOCUMENTO-001</p>
+        <div class="prescriber">
+            <p><strong>Profesional responsable:</strong> PROFESIONAL SINT&#xC9;TICO DE PRUEBA</p>
+                <p><strong>Matrícula:</strong> Matr&#xED;cula de prueba MP-QA-001</p>
+        </div>
+        <div class="patient">
+            <p><strong>Paciente:</strong> PACIENTE SINT&#xC9;TICO DE PRUEBA</p>
+                <p><strong>Documento:</strong> Otro: QA-IMPRESION-001</p>
+                <p><strong>Historia clínica:</strong> HC-QA-001</p>
+        </div>
+            <section>
+                <h2>Estudios solicitados</h2>
+                    <p class="content-line">Ecograf&#xED;a abdominal completa.</p>
+                    <p class="content-line">Hemograma completo y glucemia.</p>
+            </section>
+            <section>
+                <h2>Indicaciones</h2>
+                    <p class="content-line">Datos ficticios para validar la impresi&#xF3;n. No utilizar para atenci&#xF3;n m&#xE9;dica.</p>
+                    <p class="content-line">Presentar esta orden en el establecimiento de diagn&#xF3;stico.</p>
+            </section>
+        <div class="signature">
+            <p>Firma y sello del profesional</p>
+            <p>PROFESIONAL SINT&#xC9;TICO DE PRUEBA</p>
+                <p class="muted">Matr&#xED;cula de prueba MP-QA-001</p>
+        </div>
+    </main>
+    <footer>
+        Documento cl&#xED;nico para firma manuscrita. No acredita una receta electr&#xF3;nica. MUESTRA DE PRUEBA SIN VALIDEZ CL&#xCD;NICA.
+    </footer>
+
+</body>
+</html>

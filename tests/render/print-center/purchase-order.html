@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <style>
+
+
+
+    /* ===== PRIMEFLEX (minified) ===== */
+    /* primeflex.min.css */
+
+    /* ===== PRINT COMMON ===== */
+</style>
+
+
+    <style>
+        :root {
+            --border-color-light: #dee2e6;
+            --background-subtle: #f8f9fa;
+            --text-color-default: #212529;
+            --text-color-muted: #6c757d;
+            --primary-color-50: #f5f3ff;
+            --primary-color-100: #ede9fe;
+            --primary-color-200: #ddd6fe;
+            --primary-color-500: #8b5cf6;
+            --primary-color-600: #7c3aed;
+            --primary-color-700: #6d28d9;
+            --primary-color-900: #4c1d95;
+            --primary-accent: var(--primary-color-600);
+        }
+
+        html,
+        body {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            background-color: #fff;
+            color: var(--text-color-default);
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .receipt-container {
+            max-width: 850px;
+            margin: 15px auto;
+            border: 1px solid var(--border-color-light);
+            box-shadow: none;
+            border-top: 3px solid var(--primary-accent);
+        }
+
+        .section {
+            padding: 0.6rem 1.2rem;
+            border-bottom: 1px solid var(--border-color-light);
+        }
+
+            .section:last-child {
+                border-bottom: none;
+            }
+
+        .header-section .tenant-name {
+            font-size: 1.7em;
+            font-weight: 600;
+            color: var(--primary-accent);
+            margin-bottom: 0.3rem;
+        }
+
+        .header-section .receipt-title {
+            font-size: 1.7em;
+            font-weight: 600;
+            margin-bottom: 0rem;
+        }
+
+        .header-section .receipt-number {
+            font-size: 1.2em;
+            font-weight: 500;
+            color: var(--text-color-muted);
+            margin-bottom: 0.3rem;
+        }
+
+        .header-section p {
+            margin: 0.15rem 0;
+        }
+
+        .header-section .label {
+            font-weight: 500;
+            color: var(--text-color-muted);
+        }
+
+        .dont-break {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .customer-section p {
+            margin: 0.2rem 0;
+            word-wrap: break-word;
+        }
+
+        .customer-section .label {
+            font-weight: 500;
+            margin-right: 0.5em;
+        }
+
+        .customer-section > .flex {
+            align-items: flex-start;
+        }
+
+        .details-section .section-subtitle {
+            font-size: 1.1em;
+            font-weight: 600;
+            margin-top: 0.8rem;
+            margin-bottom: 0.4rem;
+            color: var(--primary-accent);
+            padding-bottom: 2px;
+            border-bottom: 1px solid var(--border-color-light);
+        }
+
+            .details-section .section-subtitle:first-child {
+                margin-top: 0.2rem;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0.5rem;
+            table-layout: fixed;
+        }
+
+        th {
+            text-align: left;
+            padding: 5px 8px;
+            border-bottom: 1px solid var(--border-color-light);
+            background-color: var(--background-subtle);
+            font-weight: 600;
+            font-size: 0.9em;
+            color: var(--text-color-muted);
+            vertical-align: bottom;
+            text-transform: uppercase; /* Añadido para consistencia con el recibo */
+        }
+
+        td {
+            text-align: left;
+            padding: 4px 8px;
+            border-bottom: 1px solid var(--border-color-light);
+            vertical-align: top;
+            word-wrap: break-word;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .text-right {
+            text-align: right !important;
+        }
+
+        .font-bold {
+            font-weight: bold;
+        }
+
+        tfoot td {
+            font-weight: bold;
+            background-color: var(--background-subtle);
+            border-top: 2px solid var(--border-color-light);
+            padding: 6px 8px;
+        }
+
+        .col-date {
+            width: 15%; /* Ajustado para más espacio en descripción */
+            white-space: nowrap;
+        }
+
+        .col-qty {
+            width: 15%; /* Nueva columna para cantidad */
+            text-align: right;
+        }
+
+        .col-unit-price {
+            width: 20%; /* Nueva columna para precio unitario */
+            text-align: right;
+        }
+
+        .col-desc {
+            width: 35%; /* Ajustado para descripción de ítem */
+        }
+
+        .col-amount {
+            width: 15%; /* Monto total del ítem */
+            text-align: right;
+        }
+
+        td.col-amount, td.col-qty, td.col-unit-price {
+            text-align: right !important;
+        }
+
+        th.col-amount, th.col-qty, th.col-unit-price {
+            text-align: right !important;
+        }
+
+        tfoot td.total-label {
+            text-align: right;
+            padding-right: 10px;
+        }
+
+        tfoot td.total-value {
+            text-align: right !important;
+        }
+
+        .footer-section {
+            background-color: var(--background-subtle);
+            padding-top: 0.8rem;
+            padding-bottom: 0.8rem;
+        }
+
+            .footer-section p {
+                margin: 0.2rem 0;
+            }
+
+            .footer-section .notes {
+                font-size: 0.9em;
+                color: var(--text-color-muted);
+                margin-bottom: 0.5rem;
+            }
+
+            .footer-section .total-words {
+                font-weight: 500;
+                font-size: 0.95em;
+                margin-bottom: 0.5rem;
+            }
+
+            .footer-section .grand-total-label {
+                font-size: 0.9em;
+                color: var(--text-color-muted);
+                display: block;
+                margin-bottom: 0;
+            }
+
+            .footer-section .grand-total-value {
+                font-size: 1.4em;
+                font-weight: bold;
+                color: var(--text-color-default);
+                margin-top: 0;
+            }
+    </style>
+</head>
+
+<body>
+    <div class="receipt-container">
+
+        <div class="section header-section flex">
+            <div class="w-6 pr-4">
+                <p class="tenant-name">Suministros del Centro</p>
+                <p><span class="label">Razón social:</span> Suministros del Centro S.R.L.</p>
+                <p><span class="label">Domicilio:</span> Av. de Prueba 123, C&#xF3;rdoba</p>
+                <p><span class="label">Condición IVA:</span> IVA Responsable Inscripto</p>
+                <p><span class="label">Email:</span> ventas@example.test</p>
+                <p><span class="label">Teléfono:</span> &#x2B;54 351 000 0000</p>
+            </div>
+            <div class="w-6 pl-4 text-right">
+                <p class="receipt-title">Orden de Compra</p>
+                <p class="receipt-number">Nro. OC-00021</p>
+                <p><span class="label">Fecha de emisión:</span> 15/10/2026</p>
+                <div class="mt-3">
+                    <p><span class="label">CUIT:</span> 30-00000000-0</p>
+                    <p><span class="label">Ing. Brutos:</span> 001-000001</p>
+                    <p><span class="label">Inicio Act.:</span> 01/01/2020</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="section customer-section">
+            <div class="flex">
+                <div class="w-6 pr-3">
+                    <p><span class="label">Proveedor:</span>Proveedor de prueba S.A.</p>
+                    <p><span class="label">Domicilio:</span>Los &#xC1;lamos 456, C&#xF3;rdoba</p>
+                </div>
+                <div class="w-6 pl-3">
+                    <p><span class="label">CUIT:</span>30-00000001-0</p>
+                    <p><span class="label">Condición IVA:</span>IVA Responsable Inscripto</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="section details-section">
+            <div class="section-subtitle">Detalle de Productos/Servicios</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-desc">Descripción</th>
+                        <th class="col-qty">Cantidad</th>
+                        <th class="col-unit-price">Precio Unit.</th>
+                        <th class="col-amount">Importe</th>
+                    </tr>
+                </thead>
+                <tbody>
+                        <tr>
+                            <td class="col-desc">Repuesto de precisi&#xF3;n 01 (REP-001)</td>
+                            <td class="col-qty">2,00 unidad</td>
+                            <td class="col-unit-price">$ 2.500,00</td>
+                            <td class="col-amount">$ 5.000,00</td>
+                        </tr>
+                        <tr>
+                            <td class="col-desc">Repuesto de precisi&#xF3;n 02 (REP-002)</td>
+                            <td class="col-qty">2,00 unidad</td>
+                            <td class="col-unit-price">$ 2.500,00</td>
+                            <td class="col-amount">$ 5.000,00</td>
+                        </tr>
+                        <tr>
+                            <td class="col-desc">Repuesto de precisi&#xF3;n 03 (REP-003)</td>
+                            <td class="col-qty">2,00 unidad</td>
+                            <td class="col-unit-price">$ 2.500,00</td>
+                            <td class="col-amount">$ 5.000,00</td>
+                        </tr>
+                </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2" class="col-desc"></td>
+                            <td class="col-unit-price total-label font-bold">Total:</td>
+                            <td class="col-amount total-value font-bold">$ 15.000,00</td>
+                        </tr>
+                    </tfoot>
+            </table>
+        </div>
+
+        <div class="dont-break section footer-section">
+            <p class="notes"><span class="font-bold">Notas:</span> Entregar en dep&#xF3;sito.</p>
+            <p class="total-words">SON PESOS: quince mil CON 00/100.-</p>
+            <div class="grid mt-3">
+                <div class="col flex flex-column align-items-center">
+                    <span class="font-semibold">Operador de prueba</span>
+                    <span class="border-top-1 py-1 px-6">Confeccionó</span>
+                </div>
+                <div class="col flex flex-column align-items-center">
+                    <span class="font-semibold"></span>
+                    <span class="border-top-1 py-1 px-6">Recibido por</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</body>
+
+</html>

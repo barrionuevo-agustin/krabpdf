@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <style>
+
+
+
+    /* ===== PRIMEFLEX (minified) ===== */
+    /* primeflex.min.css */
+
+    /* ===== PRINT COMMON ===== */
+</style>
+
+
+    <style>
+        @page {
+            margin: 20px;
+        }
+
+        :root {
+            --default-border-color: rgba(0, 0, 0, .5);
+            --a4-width: 754px;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+        }
+
+        p {
+            margin: .2rem 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: rgba(0, 0, 0, 0.15);
+            border: 1px solid var(--default-border-color);
+            text-align: left;
+            padding: 8px;
+        }
+
+        td {
+            border: 1px solid var(--default-border-color);
+            text-align: left;
+            padding: 8px;
+        }
+
+        .border-50 {
+            border-color: var(--default-border-color) !important;
+        }
+
+        .word-break {
+            word-wrap: break-word;
+        }
+
+        .border-box {
+            box-sizing: border-box !important;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 110px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .page-label {
+            position: absolute;
+            top: 12.5px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .h-135rem {
+            height: 1.35rem;
+        }
+
+        .a4-width {
+            width: var(--a4-width);
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="page-header" class="a4-width fixed top-0 left-0 right-0">
+        <div class="border-1 border-50 text-center p-3 h-135rem"></div>
+        <div class="header border-1 border-50 border-top-none flex relative">
+            <div class="absolute text-center border-1 border-50 border-top-none top-0 left-50 bg-white px-3 py-2"
+                 style="transform: translateX(-50%); max-width: 54px;">
+                <p class="text-6xl font-bold">A</p>
+                <p class="uppercase font-semibold">cod. 001</p>
+            </div>
+            <div class="border-right-1 border-50 p-3 pr-7 flex flex-column w-6 overflow-hidden word-break justify-content-between">
+                <p class="text-3xl font-semibold mb-3">Suministros del Centro</p>
+                <div>
+                    <p><b>Razón social:</b> Suministros del Centro S.R.L.</p>
+                    <p><b>Domicilio:</b> Av. de Prueba 123, C&#xF3;rdoba</p>
+                    <p><b>Condición frente al IVA:</b> IVA Responsable Inscripto</p>
+                    <p><span class="font-semibold">Dirección de correo:</span> ventas@example.test</p>
+                    <p><span class="font-semibold">Teléfono:</span> &#x2B;54 351 000 0000</p>
+                </div>
+            </div>
+            <div class="p-3 pl-7 flex flex-column w-6 justify-content-between">
+                <div class="mb-3">
+                    <p class="text-3xl font-semibold">Factura A</p>
+                    <p class="text-xl font-semibold">Nro. 0001-00001234</p>
+                    <p><span class="font-semibold">Fecha de emisión:</span> 15/10/2026</p>
+                </div>
+                <div>
+                    <p><b>CUIT:</b> 30-00000000-0</p>
+                    <p><b>Ingresos Brutos:</b> 001-000001</p>
+                    <p><b>Fecha de Inicio de Actividades:</b> 01/01/2020</p>
+                </div>
+            </div>
+        </div>
+        <div class="flex border-1 border-50 border-top-none p-3">
+            <div class="w-6">
+                <p><b>Cliente:</b> Cliente de prueba S.A.</p>
+                <p><b>CUIT:</b> 30-00000001-0</p>
+                <p><b>IVA:</b> IVA Responsable Inscripto</p>
+                <p><b>Domicilio:</b> Los &#xC1;lamos 456, C&#xF3;rdoba</p>
+            </div>
+            <div class="w-6">
+                    <p><b>Periodo Facturado:</b> 1/10/2026-15/10/2026</p>
+                    <p><b>Fecha de Vencimiento de Pago:</b> 14/11/2026</p>
+                <p><b>Condición de Venta:</b> <span class="capitalize">cuenta corriente</span></p>
+                    <p><b>Remito:</b> 0001-00000021</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-footer" class="a4-width fixed bottom-0 left-0 right-0 flex border-top-2 border-50 p-3 align-items-end">
+        <div class="flex flex-1 align-items-end">
+            <img style="transform: translate(-8px, 3px)"
+                 src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALkAAAC5AQAAAABc1qPxAAABZ0lEQVR4nO2XO47DMAxEJ3ChUkfQTeyLGZABX8y&#x2B;iY6gUoXhWQyd7MLZbGkuEESFCj4VBDn8CHx9JnzAG4ekArhxZlgrwAVAcASZXGsuYceYwkrSE4wwh8Jau8K1InkDTmiIG/4FKC7klNyB5aMrDRjBX4m6GEiJVTrQ9SzRi4Gd2h2&#x2B;hOfivBhIf0vcEnfkwkVx8QMPRbQ&#x2B;SgxqBX6gZoYlTsnEEHbg&#x2B;7EDUBZ2ZLZbzaX1p5BcD7YkG4Oi0W6cS3AEJPdoIpyA4SzRq8GRjy0F1jFhUAf2A5SNJPo4s/VxLnQEJsKuWCraQLqCuaCPUoTEgPhTnA6g5mJ912rfasERcIN0AMlRTd8VyCGbMxq4AMZEP3BMnPuKY/4FP3DMWtk4aeDmhxJdgLYMsgDIDHrnCWy5m4st1nfqCw5frAzOXnkAeaWWq/Sc992Lwf03cdiUGToCUyKSNf2woPMEf/4gP4BvGZIvmEjza4mduMUAAAAASUVORK5CYII="
+                 alt="Código QR" width="120" height="120" />
+            <div>
+                <p class="text-xl font-semibold">Comprobante autorizado</p>
+                <p class="text-secondary-color">Este documento es impresión de una factura electrónica</p>
+            </div>
+        </div>
+        <div class="vertical-align-bottom text-lg">
+            <p><span class="font-semibold">CAE N°:</span> 00000000000000</p>
+            <p><span class="font-semibold">Fecha de Vto. de CAE:</span> 25/10/2026</p>
+        </div>
+    </div>
+
+    <div id="summary" class="flex border-top-2 border-50 p-3">
+        <div class="flex flex-column flex-1 justify-content-between">
+            <p>
+                <b>Notas:</b> Importes de prueba.
+            </p>
+            <p><b>Son pesos dieciocho mil ciento cincuenta con 00/100</b></p>
+        </div>
+        <div class="flex flex-column justify-content-between">
+            <div>
+                            <p><span class="font-semibold">Neto 21 %:</span> $ 15.000,00</p>
+                            <p><span class="font-semibold">IVA 21 %:</span> $ 3.150,00</p>
+            </div>
+            <p class="mt-2"><span class="font-semibold">Total:</span> $ 18.150,00</p>
+        </div>
+    </div>
+
+
+    <div id="table-container" class="a4-width"></div>
+
+
+    <script>
+        const copies = ["original","duplicado"];
+        const items = [{"Quantity":2,"Description":"\u00CDtem 01 - repuesto de precisi\u00F3n para mantenimiento preventivo","UnitPrice":"$ 2.500,00","TaxDescription":"21 %","SubTotal":"$ 5.000,00","Total":"$ 6.050,00"},{"Quantity":2,"Description":"\u00CDtem 02 - repuesto de precisi\u00F3n para mantenimiento preventivo","UnitPrice":"$ 2.500,00","TaxDescription":"21 %","SubTotal":"$ 5.000,00","Total":"$ 6.050,00"},{"Quantity":2,"Description":"\u00CDtem 03 - repuesto de precisi\u00F3n para mantenimiento preventivo","UnitPrice":"$ 2.500,00","TaxDescription":"21 %","SubTotal":"$ 5.000,00","Total":"$ 6.050,00"}];
+
+        window.onload = () => {
+            copies.forEach((label, index) => {
+                const isFirst = index === 0;
+                const isLast = index === copies.length - 1;
+                renderInvoice(label, items, isFirst, isLast);
+            });
+        };
+
+        function renderInvoice(copyLabel, items, isFirst, isLast) {
+            const header = document.getElementById("page-header");
+            const footer = document.getElementById("page-footer");
+            const summary = document.getElementById("summary");
+            const vat = document.getElementById("vat-content");
+            const container = document.getElementById("table-container");
+
+            // ℹ️ INFO:
+            // The value 1123 represents the height in pixels of an A4 page at 96 DPI.
+            // Do not modify this unless the print settings or scaling are also adjusted.
+            const pageHeight = 1123;
+            const padding = 40;
+            const contentLimit = pageHeight
+                - header.offsetHeight
+                - footer.offsetHeight
+                - summary.offsetHeight
+                - (vat ? vat.offsetHeight : 0)
+                - padding;
+
+            let pageNumber = 0;
+            let { wrapper, table, tbody } = createInvoicePage(copyLabel, ++pageNumber, header, footer, pageHeight);
+            container.appendChild(wrapper);
+
+            let currentHeight = table.offsetHeight;
+
+            for (const item of items) {
+                const row = createItemRow(item);
+                tbody.appendChild(row);
+
+                currentHeight += row.offsetHeight;
+
+                if (currentHeight > contentLimit) {
+                    tbody.removeChild(row);
+                    ({ wrapper, table, tbody } = createInvoicePage(copyLabel, ++pageNumber, header, footer, pageHeight));
+                    container.appendChild(wrapper);
+
+                    tbody.appendChild(row);
+                    currentHeight = table.offsetHeight + row.offsetHeight;
+                }
+            }
+
+            wrapper.classList.remove("page-break");
+            appendSummaryAndVat(wrapper, summary, vat, isFirst);
+            addHeaderFooterLabels(copyLabel, pageNumber, isLast);
+        }
+
+        function createInvoicePage(copyLabel, pageNumber, header, footer, pageHeight) {
+            const wrapper = document.createElement("div");
+            wrapper.id = `${copyLabel}-page-${pageNumber}`;
+            wrapper.classList.add("relative", "page-break");
+            wrapper.style.paddingTop = `${header.offsetHeight}px`;
+            wrapper.style.paddingBottom = `${footer.offsetHeight}px`;
+            wrapper.style.height = `${pageHeight - header.offsetHeight - footer.offsetHeight - 40}px`;
+
+            const table = document.createElement("table");
+            table.appendChild(createInvoiceHeader());
+            const tbody = document.createElement("tbody");
+            table.appendChild(tbody);
+            wrapper.appendChild(table);
+
+            return { wrapper, table, tbody };
+        }
+
+        function createInvoiceHeader() {
+            const thead = document.createElement("thead");
+            thead.innerHTML = `
+                <tr>
+                    <th>Cantidad</th>
+                    <th>Descripción</th>
+                    <th>Precio Unitario</th>
+
+                            <th>Impuesto</th>
+                            <th>Subtotal</th>
+                                            <th>Total</th>
+                </tr>`;
+
+            return thead;
+        }
+
+        function createItemRow(item) {
+            const tr = document.createElement("tr");
+
+            appendCell(tr, item.Quantity);
+            appendCell(tr, item.Description);
+            appendCell(tr, item.UnitPrice, 'white-space-nowrap');
+
+
+                    appendCell(tr, item.TaxDescription);
+                    appendCell(tr, item.SubTotal, 'white-space-nowrap');
+
+            appendCell(tr, item.Total, 'white-space-nowrap');
+
+            return tr;
+        }
+
+        function appendCell(row, content, classes) {
+            const td = document.createElement("td");
+            td.textContent = content;
+            !!classes && td.classList.add(classes);
+            row.appendChild(td);
+        }
+
+        function appendSummaryAndVat(wrapper, summary, vat, isFirst) {
+            const summaryVatContainer = document.createElement("div");
+
+            if (isFirst) {
+                summaryVatContainer.appendChild(summary);
+                if (vat) summaryVatContainer.appendChild(vat);
+            } else {
+                summaryVatContainer.appendChild(summary.cloneNode(true));
+                if (vat) summaryVatContainer.appendChild(vat.cloneNode(true));
+            }
+
+            wrapper.appendChild(summaryVatContainer);
+            wrapper.classList.add("flex", "flex-column", "justify-content-between");
+        }
+
+        function addHeaderFooterLabels(copyLabel, pageCount, isLast) {
+            for (let n = 1; n <= pageCount; n++) {
+                const label = document.createElement("span");
+                label.textContent = copyLabel;
+                label.classList.add("page-label", "text-xl", "uppercase", "font-semibold");
+
+                const number = document.createElement("span");
+                number.textContent = `Pág. ${n}/${pageCount}`;
+                number.classList.add("page-number");
+
+                if(pageCount === 1) {
+                    number.classList.add("hidden");
+                }
+
+                // ⚠️ WARNING:
+                // Do not remove the element with id="ready-for-print".
+                // Puppeteer relies on this selector to detect when rendering is complete before printing.
+                if (isLast && n === pageCount) {
+                    number.id = 'ready-for-print';
+                }
+
+                const page = document.getElementById(`${copyLabel}-page-${n}`);
+                page.appendChild(number);
+                page.appendChild(label);
+            }
+        }
+    </script>
+</body>
+</html>

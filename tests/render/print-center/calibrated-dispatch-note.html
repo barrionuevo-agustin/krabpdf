@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <style>
+        @page {
+            size: 203mm 140mm;
+            margin: 0;
+        }
+
+        * { box-sizing: border-box; }
+        html, body {
+            width: 203mm;
+            height: 140mm;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            color: #000;
+            background: transparent;
+            font-family: Arial, sans-serif;
+        }
+
+        .calibrated-page {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform: translate(2.4mm, -1.3mm) scale(0.97);
+            transform-origin: top left;
+        }
+
+        .print-element {
+            position: absolute;
+            overflow: hidden;
+            line-height: 1.15;
+        }
+
+        .single-line { white-space: nowrap; text-overflow: clip; }
+        .multi-line { white-space: pre-wrap; overflow-wrap: break-word; }
+        .product-table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+        .product-table th, .product-table td {
+            margin: 0;
+            padding: 0 0.8mm;
+            overflow: hidden;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            vertical-align: top;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+<main class="calibrated-page" aria-label="Remito calibrado">
+            <div class="print-element single-line" style="left:30mm;top:20mm;width:100mm;height:8mm;font-size:11pt;font-weight:700;text-align:left;">REM-CAL-00001</div>
+            <div class="print-element multi-line" style="left:30mm;top:35mm;width:75mm;height:12mm;font-size:9pt;font-weight:400;text-align:left;">Dep&#xF3;sito 2&#xA;Ingreso lateral</div>
+            <div class="print-element" style="left:30mm;top:58mm;width:120mm;height:40mm;font-size:9pt;font-weight:400;text-align:left;">
+                <table class="product-table">
+                    <colgroup>
+                            <col style="width:25mm" />
+                            <col style="width:95mm" />
+                    </colgroup>
+                        <thead>
+                        <tr style="height:7mm">
+                                <th>Cantidad</th>
+                                <th>Producto</th>
+                        </tr>
+                        </thead>
+                    <tbody>
+                        <tr style="height:7mm">
+                                <td>2</td>
+                                <td>Repuesto de precisi&#xF3;n</td>
+                        </tr>
+                        <tr style="height:7mm">
+                                <td>3</td>
+                                <td>Caja de repuestos</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+</main>
+</body>
+</html>

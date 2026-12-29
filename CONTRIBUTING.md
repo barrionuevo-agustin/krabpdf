@@ -13,6 +13,8 @@ rustup toolchain install 1.101.0 --profile minimal
 cargo +1.101.0 test --locked --workspace
 ```
 
+The release workflow also runs the [render regression corpus](tests/render/README.md) with the Windows x64 CLI. The corpus covers both languages of the Specimen Book and synthetic Print Center documents.
+
 ## Website and guides
 
 The Astro site builds the English and Spanish guides from `docs/guides/en/` and `docs/guides/`. Update both guides when changing shared instructions. Keep commands for a published tag aligned with that tag and label options that are only available from a development build.
